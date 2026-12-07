@@ -291,7 +291,7 @@ main{position:relative;z-index:2}
   .chapter__pin{align-items:flex-end;padding-bottom:7vh}
   .chapter--right .chapter__pin,.chapter--left .chapter__pin{justify-content:flex-start}
   .chapter__text{max-width:none;padding:26px 0 0}
-  .chapter__pin::before{content:"";position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(transparent,rgba(7,6,8,.88) 35%);pointer-events:none}
+  .chapter__pin::before{content:"";position:absolute;left:0;right:0;bottom:0;height:50%;background:linear-gradient(transparent,rgba(7,6,8,.62) 45%,rgba(7,6,8,.8));pointer-events:none}
   .chapter h2{font-size:clamp(34px,9vw,52px);margin-bottom:16px}
   .chapter p{font-size:14px}
   .chapter__hindi{top:12vh!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;font-size:42vw}
@@ -469,7 +469,7 @@ html:not(.no-gl) .hero__velvet{display:none}
 @keyframes fgTwinkle{0%,68%,100%{transform:translate(-50%,-50%) scale(0) rotate(0)}80%{transform:translate(-50%,-50%) scale(1) rotate(45deg)}90%{transform:translate(-50%,-50%) scale(.3) rotate(80deg)}}
 @media (prefers-reduced-motion: reduce){.foot .foot__giant{animation:none;transition:none}.foot__mark.in .fg-star{animation:none;opacity:0}}
 /* footer wordmark is drawn in grains by WebGL; the CSS metal stays as the no-WebGL fallback */
-html:not(.no-gl) .foot{background:linear-gradient(rgba(14,10,8,.5),rgba(14,10,8,.6) 45%,rgba(14,10,8,.9) 80%)}
+html:not(.no-gl) .foot{background:linear-gradient(rgba(14,10,8,.18),rgba(14,10,8,.28) 50%,rgba(14,10,8,.9) 85%)}
 html:not(.no-gl) .foot .foot__giant{background:none;color:transparent;filter:none;-webkit-box-reflect:none;animation:none;transform:none;clip-path:none;opacity:1;letter-spacing:.04em}
 html:not(.no-gl) .fg-star{display:none}
 

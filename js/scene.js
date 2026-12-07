@@ -621,11 +621,11 @@ fGeo.setAttribute("aSeed", new THREE.BufferAttribute(fSeed, 1));
 fGeo.setAttribute("aScat", new THREE.BufferAttribute(fScat, 3));
 const fUniforms = {
   uTime: { value: 0 }, uIntro: { value: 0 }, uAlpha: { value: 0 }, uPR: { value: renderer.getPixelRatio() },
-  uOrigin: { value: new THREE.Vector3() }, uScale: { value: 0.01 }, uBase: { value: 0 }, uMouse: { value: new THREE.Vector2(99, 99) },
+  uOrigin: { value: new THREE.Vector3() }, uScale: { value: 0.01 }, uBase: { value: 0 }, uGain: { value: 1 }, uQS: { value: 1 }, uMouse: { value: new THREE.Vector2(99, 99) },
 };
 const fVert = /* glsl */`
   attribute float aSeed; attribute vec3 aScat;
-  uniform float uTime, uIntro, uPR, uScale, uBase; uniform vec3 uOrigin; uniform vec2 uMouse;
+  uniform float uTime, uIntro, uPR, uScale, uBase, uGain, uQS; uniform vec3 uOrigin; uniform vec2 uMouse;
   varying float vTw; varying float vGl; varying float vHov; varying vec2 vW; varying float vFade;
   void main(){
     vec2 px = position.xy;
@@ -652,18 +652,18 @@ const fVert = /* glsl */`
     vec4 mv = viewMatrix * vec4(p, 1.);
     gl_Position = projectionMatrix * mv;
     vTw = .5 + .5 * sin(uTime * (3. + aSeed * 4.) + aSeed * 80.);
-    vHov = hov; vW = loc.xy;
+    vHov = hov; vW = loc.xy * uQS;   // metal pattern sized to the word, like the hero title
     float rate = .6 + fract(aSeed * 91.7) * 1.4;
     float pulse = pow(max(0., sin(uTime * rate + aSeed * 311.)), 16.);
     vGl = (step(.972, fract(aSeed * 57.3)) * pulse + hov * step(.88, fract(aSeed * 37.1)) * pow(max(0., sin(uTime * 4. + aSeed * 97.)), 6.)) * ii;
     #ifdef MIRROR
       vGl *= .4;
     #endif
-    float sz = (20. + aSeed * 20.) * uPR / -mv.z * .5;
+    float sz = (20. + aSeed * 20.) * uPR / -mv.z * .5 * mix(1., 1.3, step(1.2, uGain));
     gl_PointSize = min(sz * (1. + vGl * 7. + hov * .5), (8. + vGl * 40.) * uPR);
   }`;
 const fFrag = /* glsl */`
-  uniform float uAlpha, uTime;
+  uniform float uAlpha, uTime, uGain;
   varying float vTw; varying float vGl; varying float vHov; varying vec2 vW; varying float vFade;
   void main(){
     vec2 pc = gl_PointCoord - .5; float r = length(pc);
@@ -675,20 +675,23 @@ const fFrag = /* glsl */`
     vec2 q = vW;
     float n = sin(q.x*3.1 + uTime*.55) * sin(q.y*4.3 - uTime*.4) + .6*sin((q.x + q.y)*1.7 + uTime*.3) + .35*sin(q.x*9. - q.y*2. + uTime*1.1);
     float band = .5 + .5*sin(q.x*.75 - q.y*.5 + uTime*.35 + n*.9);
-    vec3 metal = mix(vec3(1., .72, .34), vec3(.82, .87, .98), smoothstep(.3, .8, band));
+    // gold on the left flowing into silver on the right, with the moving bands riding on top
+    float side = smoothstep(-3., 3.2, q.x + .8*sin(uTime*.25 + q.y));
+    vec3 metal = mix(vec3(1., .68, .28), vec3(.82, .87, .98), clamp(.45*smoothstep(.3, .8, band) + .75*side - .12, 0., 1.));
     metal = mix(metal, vec3(1., .9, .7), .35*smoothstep(.4, .9, .5 + .5*n));
     float sweep = exp(-pow((q.x - q.y*.35 - (mod(uTime*.9, 16.) - 8.)) / .55, 2.));
     metal *= .75 + .35*(.5 + .5*n);
     metal += sweep * .9 * vec3(1., .97, .9);
     vec3 col = metal * (1.05 + vTw * .4) * (1. + vHov * .7);
     col = mix(col, vec3(1.25, 1.18, 1.05) * 2.4, gk);
-    float al = a * uAlpha * (.85 + .3*vTw + sweep*.2 + vHov*.25 + gk);
+    float al = a * uAlpha * uGain * (.85 + .3*vTw + sweep*.2 + vHov*.25 + gk);
     #ifdef MIRROR
       al *= .16 * vFade;
     #endif
     gl_FragColor = vec4(col, al);
   }`;
-const fMat = new THREE.ShaderMaterial({ uniforms: fUniforms, vertexShader: fVert, fragmentShader: fFrag, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
+// normal blending: overlapping grains keep their gold / silver colour instead of summing to white
+const fMat = new THREE.ShaderMaterial({ uniforms: fUniforms, vertexShader: fVert, fragmentShader: fFrag, transparent: true, depthWrite: false, depthTest: false, blending: THREE.NormalBlending });
 const fMatM = new THREE.ShaderMaterial({ uniforms: fUniforms, vertexShader: fVert, fragmentShader: fFrag, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, defines: { MIRROR: 1 } });
 const footPts = new THREE.Points(fGeo, fMat), footRefl = new THREE.Points(fGeo, fMatM);
 footPts.frustumCulled = footRefl.frustumCulled = false;
@@ -739,6 +742,8 @@ function updateFoot(time, dt) {
   if (r.top < innerHeight * 0.8) footSeen = true;
   fUniforms.uIntro.value = footSeen ? Math.min(1, fUniforms.uIntro.value + dt / 1.3) : 0;
   fUniforms.uAlpha.value = Math.min(1, fUniforms.uIntro.value * 3);
+  fUniforms.uGain.value = innerWidth < 700 ? 1.2 : 1;
+  fMat.blending = innerWidth < 700 ? THREE.NormalBlending : THREE.AdditiveBlending; // small letters: keep colour; big letters: glow
   fUniforms.uTime.value = time;
   // element centre -> point on the z = 0 plane; pixels -> world units at that depth
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -747,6 +752,7 @@ function updateFoot(time, dt) {
   const dist = -camera.position.z / _fd.z;
   fUniforms.uOrigin.value.copy(camera.position).addScaledVector(_fd, dist);
   fUniforms.uScale.value = 2 * Math.abs(dist * _fd.z) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
+  fUniforms.uQS.value = 8 / Math.max(1e-3, r.width * fUniforms.uScale.value); // same gold-silver band count as the hero word
   const hh = camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   fUniforms.uMouse.value.set(S.mobile ? 99 : S.mouseX * hh * camera.aspect, S.mobile ? 99 : -S.mouseY * hh);
   return true;
@@ -796,6 +802,19 @@ function sample(t) {
     o[key] = Array.isArray(A[key]) ? A[key].map((v, j) => lerp(v, B[key][j], k)) : lerp(A[key], B[key], k);
   }
   return o;
+}
+
+/* phones: which piece the current chapter is about, and where it sits in its keyframes.
+   The scene is shifted so that piece lands in the free band; everything else keeps its relative motion. */
+const K4 = sample(4);
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function focusY(st, k) {
+  const kk = st > 4 ? K4 : k;
+  const w1 = sstep(0.82, 1.02, st) * (1 - sstep(1.5, 1.72, st));  // Ch I: the ring
+  const w2 = sstep(1.5, 1.72, st) * (1 - sstep(2.3, 2.6, st));    // Ch II: the diamond
+  const w3 = sstep(2.3, 2.6, st) * (1 - sstep(3.4, 3.75, st));    // Ch III: ring with the stone seated on top
+  const w4 = sstep(3.4, 3.75, st);                                  // Ch IV: the finished ring
+  return w1 * (kk.r[1] + 0.12) + w2 * kk.d[1] + w3 * (kk.r[1] + 0.3) + w4 * (kk.r[1] + 0.18);
 }
 
 /* ---------- Loop ---------- */
@@ -861,7 +880,7 @@ function frame() {
   }
   // world units per NDC unit at the origin plane (camera sits at z ~ 7-9.6, looking at the origin)
   const mobRamp = Math.min(1, st / 0.7);
-  const yOff = mob ? mobRamp * mobNdc * (k.cam[2] + 1.6) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) : 0;
+  const yOff = mob ? mobRamp * mobNdc * (k.cam[2] + 1.6) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) - focusY(st, k) : 0;
   const xF = mob ? 0 : 1, sF = mob ? 0.78 : 1;
   // largest scale that keeps a piece of radius rad (at depth z) inside the free band
   const fitCap = (rad, z) => !mob || !rad ? 1e9 : lerp(1e3, (0.9 * mobH * (camera.position.z - z) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / (2 * rad), mobRamp);
@@ -874,7 +893,7 @@ function frame() {
 
   // ring
   rSpin += dt * (0.25 + Math.abs(S.t - st) * 0.5) * (st > 2.5 ? 0.6 : 1);
-  ring.position.set(k.r[0] * xF, k.r[1] + yOff * (k.rOp > 0.5 ? 1 : 0.4), k.r[2]);
+  ring.position.set(k.r[0] * xF, k.r[1] + yOff, k.r[2]);
   ring.scale.setScalar(Math.min(k.r[3] * sF, fitCap(ringRad, k.r[2])));
   const spinW = Math.max(0, Math.min(1, (st - 1.15) / 0.5));
   const sway = 0.35 + 0.4 * Math.sin(time * 0.35);
@@ -887,7 +906,7 @@ function frame() {
 
   // diamond: free pose → seated pose
   dSpin += dt * k.dSpin;
-  diamond.position.set(k.d[0] * xF, k.d[1] + (mob && k.seat < 0.5 ? yOff * 0.9 : 0), k.d[2]);
+  diamond.position.set(k.d[0] * xF, k.d[1] + yOff, k.d[2]);
   const dFree = Math.min(k.d[3] * sF, fitCap(diaRad, k.d[2]));
   diamond.scale.setScalar(dFree);
   eul.set(k.d[4], dSpin + Math.max(0, Math.min(st, 1) - 0.34) * 7, k.d[5]); qFree.setFromEuler(eul);
