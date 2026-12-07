@@ -834,7 +834,7 @@ function measureMobileBand() {
     if (r.top < vh * 0.5 && r.bottom > vh * 0.5) {
       // resting layout position (ignores the scroll drift transform on the text)
       const pin = c.querySelector(".chapter__pin"), txt = c.querySelector(".chapter__text"), num = c.querySelector(".chapter__num");
-      top = Math.min(vh * 0.72, pin.getBoundingClientRect().top + txt.offsetTop + (num ? num.offsetTop : 0) + 4);
+      top = Math.min(vh * 0.72, txt.offsetTop + (num ? num.offsetTop : 0) + 4); // as laid out when pinned: stable through transitions
       break;
     }
   }
@@ -869,6 +869,12 @@ function frame() {
   st += (S.t - st) * Math.min(1, dt * 6);
   const k = sample(st);
   const mob = S.mobile;
+  let ringOut = 1;
+  if (mob && st > 1.08 && st < 1.75) {
+    // phones: the ring stays centred and fully bright while Ch I is read, then shrinks away quickly as the copy leaves
+    const o = sstep(1.3, 1.52, st);
+    k.rOp = 1 - o; ringOut = 1 - 0.35 * o;
+  }
   if (mob) {
     const now = performance.now();
     if (now - mobMeasT > 100) { mobMeasT = now; measureMobileBand(); }
@@ -897,8 +903,8 @@ function frame() {
   // ring
   rSpin += dt * (0.25 + Math.abs(S.t - st) * 0.5) * (st > 2.5 ? 0.6 : 1);
   // phones: an opaque piece sits centred; while it fades it slides out along its desktop path instead of dimming in place
-  ring.position.set(k.r[0] * (mob ? 1 - k.rOp : 1), k.r[1] + yOff, k.r[2]);
-  ring.scale.setScalar(Math.min(k.r[3] * sF, fitCap(ringRad, k.r[2])));
+  ring.position.set(k.r[0] * xF, k.r[1] + yOff, k.r[2]);
+  ring.scale.setScalar(Math.min(k.r[3] * sF, fitCap(ringRad, k.r[2])) * ringOut);
   const spinW = Math.max(0, Math.min(1, (st - 1.15) / 0.5));
   const sway = 0.35 + 0.4 * Math.sin(time * 0.35);
   ring.rotation.set(k.r[4] * (1 - spinW * 0) - 0.55 * (1 - spinW), lerp(sway, rSpin, spinW) + k.r[5], 0);
@@ -910,7 +916,7 @@ function frame() {
 
   // diamond: free pose → seated pose
   dSpin += dt * k.dSpin;
-  diamond.position.set(k.d[0] * (mob ? 1 - k.dOp : 1), k.d[1] + yOff, k.d[2]);
+  diamond.position.set(k.d[0] * xF, k.d[1] + yOff, k.d[2]);
   const dFree = Math.min(k.d[3] * sF, fitCap(diaRad, k.d[2]));
   diamond.scale.setScalar(dFree);
   eul.set(k.d[4], dSpin + Math.max(0, Math.min(st, 1) - 0.34) * 7, k.d[5]); qFree.setFromEuler(eul);
