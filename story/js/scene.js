@@ -830,8 +830,9 @@ function measureMobileBand() {
   for (const c of chapterEls) {
     const r = c.getBoundingClientRect();
     if (r.top < vh * 0.5 && r.bottom > vh * 0.5) {
-      const tx = c.querySelector(".chapter__num") || c.querySelector(".chapter__text");
-      top = Math.min(vh * 0.72, tx.getBoundingClientRect().top + 4);
+      // resting layout position (ignores the scroll drift transform on the text)
+      const pin = c.querySelector(".chapter__pin"), txt = c.querySelector(".chapter__text"), num = c.querySelector(".chapter__num");
+      top = Math.min(vh * 0.72, pin.getBoundingClientRect().top + txt.offsetTop + (num ? num.offsetTop : 0) + 4);
       break;
     }
   }

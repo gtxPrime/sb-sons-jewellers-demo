@@ -343,7 +343,8 @@
         var a = 1 - clamp((Math.abs(d) - .18) / .34, 0, 1);
         var tx = chText[i];
         tx.style.opacity = a;
-        tx.style.transform = "translate3d(0,"+(d* -90)+"px,0)";
+        // phones: the copy travels with the finger (half scroll speed) instead of sitting pinned
+        tx.style.transform = "translate3d(0,"+(d * -(vw < 980 ? vh * .5 : 90))+"px,0)";
         tx.style.filter = a < .99 ? "blur("+((1-a)*8)+"px)" : "none";
         if(chHindi[i]){
           var base = chapters[i].classList.contains("chapter--center") && vw>=980 ? "translateX(-50%) " : "";
