@@ -10,9 +10,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Manrope:wght@300;400;500&display=swap" rel="stylesheet">
-<!-- Devanagari face only for the four chapter words: a few KB instead of the full font -->
-<link href="https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&display=swap&text=%E0%A4%85%E0%A4%97%E0%A5%8D%E0%A4%A8%E0%A4%BF%E0%A4%A7%E0%A4%B0%E0%A4%BE%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%80%E0%A4%97%E0%A4%B0%E0%A5%80%E0%A4%B5%E0%A4%BF%E0%A4%B6%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%B8" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="img/crest.webp">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">
@@ -81,6 +79,11 @@
       <span class="hero__sub"><i></i>Jewellers<i></i></span>
     </h1>
     <p class="hero__tag"><em>Because finishing is our signature.</em></p>
+    <div class="hero__tone" role="radiogroup" aria-label="Title finish">
+      <button type="button" role="radio" data-tone="0" aria-checked="true"><i class="sw sw--mix"></i>Mix</button>
+      <button type="button" role="radio" data-tone="1" aria-checked="false"><i class="sw sw--gold"></i>Gold</button>
+      <button type="button" role="radio" data-tone="2" aria-checked="false"><i class="sw sw--silver"></i>Silver</button>
+    </div>
     <div class="hero__foot">
       <p>Natural diamonds · BIS hallmark gold · Pure silver</p>
       <a href="#story" class="scrollcue"><span>Scroll · the name becomes the stone</span><i></i></a>
@@ -93,7 +96,6 @@
     <!-- Ch I FIRE -->
     <section class="chapter chapter--left" data-ch="1">
       <div class="chapter__pin">
-        <div class="chapter__hindi" lang="hi">अग्नि</div>
         <div class="chapter__text">
           <div class="chapter__num"><span>Chapter I</span><i></i><span>Fire</span></div>
           <h2>Gold is not mined.<br><em>It is summoned.</em></h2>
@@ -109,7 +111,6 @@
     <!-- Ch II EARTH -->
     <section class="chapter chapter--right" data-ch="2">
       <div class="chapter__pin">
-        <div class="chapter__hindi" lang="hi">धरा</div>
         <div class="chapter__text">
           <div class="chapter__num"><span>Chapter II</span><i></i><span>Earth</span></div>
           <h2>A diam<span class="ring-o">o</span>nd waits<br><em>a billion years</em> for light.</h2>
@@ -127,7 +128,6 @@
     <!-- Ch III HAND -->
     <section class="chapter chapter--left" data-ch="3">
       <div class="chapter__pin">
-        <div class="chapter__hindi" lang="hi">कारीगरी</div>
         <div class="chapter__text">
           <div class="chapter__num"><span>Chapter III</span><i></i><span>Hand</span></div>
           <h2>Then, in Agra,<br><em>a craftsman</em> brings them together.</h2>
@@ -140,7 +140,6 @@
     <!-- Ch IV TRUST -->
     <section class="chapter chapter--center" data-ch="4">
       <div class="chapter__pin">
-        <div class="chapter__hindi" lang="hi">विश्वास</div>
         <div class="chapter__text">
           <div class="chapter__num"><span>Chapter IV</span><i></i><span>Trust</span></div>
           <h2>Stamped. Certified. <em>Yours.</em></h2>

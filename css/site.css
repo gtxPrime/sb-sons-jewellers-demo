@@ -538,3 +538,24 @@ html:not(.no-gl) .fg-star{display:none}
   .chapter__pin{padding-left:var(--pad);padding-right:var(--pad)}
   .chapter--center .chapter__text{width:100%}
 }
+
+/* ================= Hero title in the "Jewellers" face (Manrope) + finish toggle ================= */
+.hero__word{font-family:var(--sans);font-weight:600;letter-spacing:.06em;gap:.34em;font-size:min(10.6vw,21vh);line-height:.92}
+.hero__tone{display:inline-flex;gap:4px;margin-top:clamp(16px,3vh,28px);padding:4px;border-radius:99px;border:1px solid rgba(216,180,106,.22);
+  background:rgba(7,6,8,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;transition:opacity 1.4s var(--ease) 1s;position:relative;z-index:3}
+.revealed .hero__tone{opacity:1}
+.hero__tone button{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border:0;border-radius:99px;background:none;cursor:pointer;
+  font:500 10px/1 var(--sans);letter-spacing:.28em;text-transform:uppercase;color:rgba(234,223,200,.55);transition:color .4s,background .4s}
+.hero__tone button:hover{color:var(--champ)}
+.hero__tone button[aria-checked="true"]{color:var(--ink);background:linear-gradient(100deg,#f4d995,#fff3d0 45%,#dfe5ee)}
+.hero__tone button[aria-checked="true"][data-tone="1"]{background:linear-gradient(100deg,#c9973f,#f4d995 50%,#fff1c9)}
+.hero__tone button[aria-checked="true"][data-tone="2"]{background:linear-gradient(100deg,#9aa4b4,#eef2f9 50%,#cfd7e4)}
+.hero__tone .sw{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.sw--mix{background:linear-gradient(90deg,#e8b55a 50%,#d6dde8 50%)}
+.sw--gold{background:radial-gradient(circle at 35% 30%,#fff1c9,#d8a34a 60%,#8a5d1f)}
+.sw--silver{background:radial-gradient(circle at 35% 30%,#fff,#c3ccd9 60%,#6f7988)}
+html.no-gl .hero__tone{display:none}
+@media (max-width:980px){
+  .hero__word{gap:.3em;font-size:min(12.4vw,11vh);letter-spacing:.05em}
+  .hero__tone button{padding:7px 11px;letter-spacing:.22em}
+}

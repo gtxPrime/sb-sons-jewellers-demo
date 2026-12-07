@@ -274,6 +274,21 @@
     });
   })();
 
+  /* ---------- hero title finish: Mix / Gold / Silver ---------- */
+  var heroTone = $(".hero__tone");
+  (function(){
+    if(!heroTone) return;
+    var btns = $$("button", heroTone), saved = 0;
+    try { saved = +localStorage.getItem("sbTone") || 0 } catch(e){}
+    function setTone(n){
+      window.__story.tone = n;
+      btns.forEach(function(b){ b.setAttribute("aria-checked", String(+b.dataset.tone === n)) });
+      try { localStorage.setItem("sbTone", n) } catch(e){}
+    }
+    btns.forEach(function(b){ b.addEventListener("click", function(){ setTone(+b.dataset.tone) }) });
+    setTone(saved > 2 ? 0 : saved);
+  })();
+
   /* ---------- measurements ---------- */
   var chapters = $$("[data-ch]"), mids = [], chText = [], chHindi = [];
   var vault = $("#vault"), vaultTop = 0, vaultH = 0, trackW = 0;
@@ -335,6 +350,7 @@
       heroWord.style.opacity = 1 - wk;
       var ok = clamp(t / .1, 0, 1);
       heroTag.style.opacity = heroEye.style.opacity = heroFoot.style.opacity = heroSub.style.opacity = heroCrest.style.opacity = 1 - ok;
+      if(heroTone){ heroTone.style.opacity = 1 - ok; heroTone.style.pointerEvents = ok > .5 ? "none" : "" }
       heroVel.style.opacity = .3 * (1 - clamp(t / .3, 0, 1));
 
       // chapter text choreography

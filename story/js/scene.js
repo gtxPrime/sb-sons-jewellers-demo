@@ -430,7 +430,7 @@ cGeo.setAttribute("aSeed", new THREE.BufferAttribute(cSeed, 1));
 cGeo.setAttribute("aWord", new THREE.BufferAttribute(cWord, 3));
 const cMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  uniforms: { uTime: { value: 0 }, uConverge: { value: 0 }, uAlpha: { value: 0 }, uWord: { value: 0 }, uIntro: { value: 0 }, uMouse: { value: new THREE.Vector2(99, 99) }, uPR: { value: renderer.getPixelRatio() }, uGem: { value: new THREE.Matrix4() } },
+  uniforms: { uTime: { value: 0 }, uConverge: { value: 0 }, uAlpha: { value: 0 }, uWord: { value: 0 }, uIntro: { value: 0 }, uMouse: { value: new THREE.Vector2(99, 99) }, uPR: { value: renderer.getPixelRatio() }, uGem: { value: new THREE.Matrix4() }, uTone: { value: new THREE.Vector3(1, 0, 0) } },
   vertexShader: /* glsl */`
     attribute vec3 aTarget; attribute float aSeed; attribute vec3 aWord;
     uniform float uTime, uConverge, uPR, uWord, uIntro; uniform vec2 uMouse; uniform mat4 uGem;
@@ -476,7 +476,7 @@ const cMat = new THREE.ShaderMaterial({
       gl_PointSize = min(sz * (1. + vGl * 7. + hov * .5), (8. + vGl * 40.) * uPR);
     }`,
   fragmentShader: /* glsl */`
-    uniform float uAlpha, uWord, uTime;
+    uniform float uAlpha, uWord, uTime; uniform vec3 uTone; // title finish weights: mix, gold, silver
     varying float vTw; varying float vD; varying float vSeed; varying vec2 vW; varying float vGl; varying float vHov;
     void main(){
       vec2 pc = gl_PointCoord - .5;
@@ -494,8 +494,10 @@ const cMat = new THREE.ShaderMaterial({
       float n = sin(q.x*3.1 + uTime*.55) * sin(q.y*4.3 - uTime*.4) + .6*sin((q.x + q.y)*1.7 + uTime*.3) + .35*sin(q.x*9. - q.y*2. + uTime*1.1);
       float band = .5 + .5*sin(q.x*.75 - q.y*.5 + uTime*.35 + n*.9);
       vec3 gold = vec3(1., .72, .34), champ = vec3(1., .9, .7), silver = vec3(.82, .87, .98);
-      vec3 metal = mix(gold, silver, smoothstep(.3, .8, band));
-      metal = mix(metal, champ, .35*smoothstep(.4, .9, .5 + .5*n));
+      float sv = uTone.x * smoothstep(.3, .8, band) + uTone.z;    // gold-only pins this to 0, silver-only to 1
+      vec3 metal = mix(gold, silver, sv);
+      metal = mix(metal, champ, .35*smoothstep(.4, .9, .5 + .5*n) * (1. - uTone.z));
+      metal = mix(metal, vec3(1., .64, .24), .35 * uTone.y);         // gold-only: a richer, deeper gold
       float sweep = exp(-pow((q.x - q.y*.35 - (mod(uTime*.9, 16.) - 8.)) / .55, 2.));
       metal *= .75 + .35*(.5 + .5*n);
       metal += sweep * .9 * vec3(1., .97, .9);
@@ -949,6 +951,10 @@ function frame() {
   for (const g of glints) g.material.opacity = 0.85 * k.dOp * k.dOp;
   diamond.updateMatrixWorld();
   cMat.uniforms.uTime.value = time;
+  { // ease the title between Mix / Gold / Silver
+    const tn = S.tone | 0, tv = cMat.uniforms.uTone.value, e = Math.min(1, dt * 4);
+    tv.x += ((tn === 0 ? 1 : 0) - tv.x) * e; tv.y += ((tn === 1 ? 1 : 0) - tv.y) * e; tv.z += ((tn === 2 ? 1 : 0) - tv.z) * e;
+  }
   cMat.uniforms.uConverge.value = k.carb;
   if (wordReady && document.querySelector(".hero.revealed")) cMat.uniforms.uIntro.value = Math.min(1, cMat.uniforms.uIntro.value + dt / 1.05);
   {
