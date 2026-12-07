@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>S B &amp; Sons Jewellers · Agra · Because finishing is our signature</title>
+<meta name="description" content="S B & Sons Jewellers, Sikandra, Agra. Natural diamonds, 100% BIS hallmark gold and pure silver since 2004. Bridal, daily wear and custom designs.">
+<meta name="theme-color" content="#070608">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Manrope:wght@300;400;500&display=swap" rel="stylesheet">
+<!-- Devanagari face only for the four chapter words: a few KB instead of the full font -->
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi&display=swap&text=%E0%A4%85%E0%A4%97%E0%A5%8D%E0%A4%A8%E0%A4%BF%E0%A4%A7%E0%A4%B0%E0%A4%BE%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%80%E0%A4%97%E0%A4%B0%E0%A5%80%E0%A4%B5%E0%A4%BF%E0%A4%B6%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%B8" rel="stylesheet">
+<link rel="preload" as="image" href="img/crest.webp">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"JewelryStore","name":"S B & Sons Jewellers","telephone":"+918126560338","foundingDate":"2004","address":{"@type":"PostalAddress","streetAddress":"Mohan Hotel, Near Kargil Petrol Pump, Sikandra-Bodla Rd","addressLocality":"Agra","addressRegion":"Uttar Pradesh","postalCode":"282007","addressCountry":"IN"},"openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],"opens":"11:00","closes":"20:00"}],"sameAs":["https://www.instagram.com/sb_and_sons_jewellers/"]}
+</script>
+</head>
+<body class="is-loading">
+
+<!-- Preloader -->
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="loader__silk"></div>
+  <div class="loader__crest"><img src="img/crest.webp" alt=""></div>
+  <div class="loader__name">S B &amp; Sons</div>
+  <div class="loader__sub"><i></i>Jewellers · Agra · Since 2004<i></i></div>
+  <div class="loader__bar"><span id="loaderBar"></span></div>
+  <div class="loader__pct"><span id="loaderPct">0</span></div>
+</div>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="cursor" aria-hidden="true"><span class="cursor__ring"><b class="cursor__label"></b></span><span class="cursor__dot"></span></div>
+<canvas class="sparks" id="sparks" aria-hidden="true"></canvas>
+<div class="sbar" id="sbar" aria-hidden="true"><div class="sbar__thumb" id="sbarThumb"><i></i></div><span class="sbar__pct" id="sbarPct">0%</span></div>
+
+<!-- Header -->
+<header class="nav" id="nav">
+  <a href="#top" class="nav__brand" aria-label="S B & Sons Jewellers, home">
+    <img src="img/crest.webp" alt="" width="34" height="32">
+    <span>S B &amp; Sons<em>Jewellers · Agra</em></span>
+  </a>
+  <nav class="nav__links" aria-label="Main">
+    <a href="#story">The Story</a>
+    <a href="#vault">The Vault</a>
+    <a href="#agra">Agra</a>
+    <a href="#visit">Visit</a>
+  </nav>
+  <a class="btn btn--ghost nav__cta" href="https://wa.me/918126560338?text=Hello%20SB%20%26%20Sons%2C%20I%27d%20like%20to%20book%20a%20private%20viewing." target="_blank" rel="noopener" data-magnetic>
+    Book a viewing
+  </a>
+  <button class="nav__burger" id="burger" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+</header>
+<div class="menu" id="menu">
+  <a href="#story">The Story</a><a href="#vault">The Vault</a><a href="#houses">Collections</a><a href="#agra">Agra</a><a href="#voices">Reviews</a><a href="#visit">Visit</a>
+</div>
+
+<!-- Chapter progress rail -->
+<div class="rail" id="rail" aria-hidden="true">
+  <span data-i="0">Prologue</span><span data-i="1">Fire</span><span data-i="2">Earth</span><span data-i="3">Hand</span><span data-i="4">Trust</span>
+  <i class="rail__fill"></i>
+</div>
+
+<main id="top">
+
+  <!-- HERO / Prologue -->
+  <section class="hero-wrap" data-ch="0" id="hero">
+  <div class="hero">
+    <div class="hero__velvet" aria-hidden="true"></div>
+    <div class="hero__eyebrow"><i></i><span>Sikandra · Agra</span><span class="dot"></span><span>Since 2004</span><i></i></div>
+    <h1 class="hero__title">
+      <span class="hero__crest"><img src="img/crest.webp" alt="" width="76" height="72"></span>
+      <span class="hero__word" aria-label="S B and Sons"><span class="hero__line">S B &amp;</span><span class="hero__line">Sons</span></span>
+      <span class="hero__sub"><i></i>Jewellers<i></i></span>
+    </h1>
+    <p class="hero__tag"><em>Because finishing is our signature.</em></p>
+    <div class="hero__foot">
+      <p>Natural diamonds · BIS hallmark gold · Pure silver</p>
+      <a href="#story" class="scrollcue"><span>Scroll · the name becomes the stone</span><i></i></a>
+    </div>
+    <div class="hero__fallback"><img src="img/diamond.png" alt="" loading="lazy" decoding="async"></div>
+  </div>
+  </section>
+
+  <div id="story">
+    <!-- Ch I FIRE -->
+    <section class="chapter chapter--left" data-ch="1">
+      <div class="chapter__pin">
+        <div class="chapter__hindi" lang="hi">अग्नि</div>
+        <div class="chapter__text">
+          <div class="chapter__num"><span>Chapter I</span><i></i><span>Fire</span></div>
+          <h2>Gold is not mined.<br><em>It is summoned.</em></h2>
+          <p>A thousand grains of light, drawn together by fire and patience. Melted, poured, drawn and hammered until it remembers a shape. It becomes the band that will carry a promise.</p>
+          <dl class="chapter__facts">
+            <div><dt>22K</dt><dd>91.6% pure, the gold of Indian heirlooms</dd></div>
+            <div><dt>18K</dt><dd>75% pure, strong enough to hold a diamond</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ch II EARTH -->
+    <section class="chapter chapter--right" data-ch="2">
+      <div class="chapter__pin">
+        <div class="chapter__hindi" lang="hi">धरा</div>
+        <div class="chapter__text">
+          <div class="chapter__num"><span>Chapter II</span><i></i><span>Earth</span></div>
+          <h2>A diam<span class="ring-o">o</span>nd waits<br><em>a billion years</em> for light.</h2>
+          <p>Born under unimaginable pressure, deep in the earth. We choose only natural diamonds, because a stone that old deserves to be the real thing.</p>
+          <ul class="cs">
+            <li><b>Cut</b><span>the sparkle</span></li>
+            <li><b>Colour</b><span>D, and down</span></li>
+            <li><b>Clarity</b><span>FL to I</span></li>
+            <li><b>Carat</b><span>200 mg each</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ch III HAND -->
+    <section class="chapter chapter--left" data-ch="3">
+      <div class="chapter__pin">
+        <div class="chapter__hindi" lang="hi">कारीगरी</div>
+        <div class="chapter__text">
+          <div class="chapter__num"><span>Chapter III</span><i></i><span>Hand</span></div>
+          <h2>Then, in Agra,<br><em>a craftsman</em> brings them together.</h2>
+          <p>Four prongs. A fraction of a millimetre. A dedicated quality team checks every piece before it reaches you, because the last touch is the one you will see every day.</p>
+          <p class="sig">Because finishing is our signature.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ch IV TRUST -->
+    <section class="chapter chapter--center" data-ch="4">
+      <div class="chapter__pin">
+        <div class="chapter__hindi" lang="hi">विश्वास</div>
+        <div class="chapter__text">
+          <div class="chapter__num"><span>Chapter IV</span><i></i><span>Trust</span></div>
+          <h2>Stamped. Certified. <em>Yours.</em></h2>
+          <div class="stats">
+            <div><b data-count="2004">2004</b><span>Serving Agra since</span></div>
+            <div><b>100<small>%</small></b><span>BIS hallmark gold</span></div>
+            <div><b data-count="4.8" data-dec="1">4.8</b><span>Google rating, 384 reviews</span></div>
+          </div>
+          <div class="hallmark">
+            <span class="hallmark__k">22K916</span><span class="hallmark__sep"></span><span class="hallmark__h">HUID</span>
+            <p>Every hallmarked piece carries its purity and a 6-character HUID you can verify on the BIS Care app.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Marquee -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee__track">
+      <span>Natural Diamonds</span><i>✦</i><span>BIS Hallmark Gold</span><i>✦</i><span>Pure Silver</span><i>✦</i><span>Bridal</span><i>✦</i><span>Custom Designs</span><i>✦</i>
+      <span>Natural Diamonds</span><i>✦</i><span>BIS Hallmark Gold</span><i>✦</i><span>Pure Silver</span><i>✦</i><span>Bridal</span><i>✦</i><span>Custom Designs</span><i>✦</i>
+    </div>
+  </div>
+
+  <!-- THE VAULT (pinned horizontal 3D gallery) -->
+  <section class="vault" id="vault">
+    <div class="vault__pin">
+      <div class="vault__head">
+        <div class="kicker">The Vault</div>
+        <h2>Pieces that <em>wait</em><br>for their moment.</h2>
+        <div class="vault__count"><span id="vaultIdx">01</span> / <span id="vaultTotal">09</span></div>
+      </div>
+      <div class="vault__track" id="vaultTrack"></div>
+      <div class="vault__bar"><i id="vaultBar"></i></div>
+    </div>
+  </section>
+
+  <!-- THREE HOUSES -->
+  <section class="houses" id="houses">
+    <div class="sec-head">
+      <div class="kicker">The Three Houses</div>
+      <h2>Choose your <em>light.</em></h2>
+    </div>
+    <div class="houses__row">
+      <a class="house" href="#vault" data-filter="Diamond">
+        <div class="house__bg"><img src="img/diamond-necklace-1.webp" srcset="img/diamond-necklace-1-600.webp 600w, img/diamond-necklace-1.webp 1000w" sizes="(max-width: 980px) 100vw, 45vw" alt="" loading="lazy" decoding="async"></div>
+        <div class="house__body">
+          <span class="house__no">01</span>
+          <h3>Diamond</h3>
+          <p>Natural diamonds, set to catch every candle of the evening.</p>
+          <span class="house__go">Enter the house →</span>
+        </div>
+      </a>
+      <a class="house" href="#vault" data-filter="Gold">
+        <div class="house__bg"><img src="img/gold-bridal.webp" srcset="img/gold-bridal-600.webp 600w, img/gold-bridal.webp 1000w" sizes="(max-width: 980px) 100vw, 45vw" alt="" loading="lazy" decoding="async"></div>
+        <div class="house__body">
+          <span class="house__no">02</span>
+          <h3>Gold</h3>
+          <p>BIS hallmark bridal sets, chokers and jhumkas, worked by hand.</p>
+          <span class="house__go">Enter the house →</span>
+        </div>
+      </a>
+      <a class="house" href="#vault" data-filter="Silver">
+        <div class="house__bg"><img src="img/silver-payal.webp" srcset="img/silver-payal-600.webp 600w, img/silver-payal.webp 1000w" sizes="(max-width: 980px) 100vw, 45vw" alt="" loading="lazy" decoding="async"></div>
+        <div class="house__body">
+          <span class="house__no">03</span>
+          <h3>Silver</h3>
+          <p>Antique payal and bichhiya, made for every single step.</p>
+          <span class="house__go">Enter the house →</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- AGRA -->
+  <section class="agra" id="agra">
+    <div class="agra__sky">
+      <svg class="taj" viewBox="0 0 1000 500" fill="none" aria-hidden="true">
+        <path d="M0 470 H1000"/>
+        <path d="M140 470 V442 H860 V470"/>
+        <path d="M300 442 V300 H700 V442"/>
+        <path d="M450 442 V352 Q450 322 500 300 Q550 322 550 352 V442"/>
+        <path d="M466 442 V362 Q470 340 500 324 Q530 340 534 362 V442"/>
+        <path d="M325 442 V398 Q330 382 345 376 Q360 382 365 398 V442"/>
+        <path d="M635 442 V398 Q640 382 655 376 Q670 382 675 398 V442"/>
+        <path d="M325 365 V336 Q330 322 345 316 Q360 322 365 336 V365"/>
+        <path d="M635 365 V336 Q640 322 655 316 Q670 322 675 336 V365"/>
+        <path d="M385 442 V320 M615 442 V320 M300 372 H385 M615 372 H700"/>
+        <path d="M408 300 V266 H592 V300"/>
+        <path d="M408 266 C372 222 392 160 466 140 C488 133 496 120 500 98 C504 120 512 133 534 140 C608 160 628 222 592 266"/>
+        <path d="M500 98 V66 M492 84 H508 M500 66 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0"/>
+        <path d="M322 300 V282 H378 V300 M322 282 Q350 240 378 282 M350 256 V240"/>
+        <path d="M622 300 V282 H678 V300 M622 282 Q650 240 678 282 M650 256 V240"/>
+        <path d="M180 442 V232 H202 V442 M173 382 H209 M173 312 H209 M173 242 H209 M176 232 Q191 204 206 232 M191 214 V196"/>
+        <path d="M798 442 V232 H820 V442 M791 382 H827 M791 312 H827 M791 242 H827 M794 232 Q809 204 824 232 M809 214 V196"/>
+        <path class="taj__refl" d="M300 478 H700 M360 488 H640 M420 496 H580"/>
+      </svg>
+      <div class="agra__sun"></div>
+    </div>
+    <div class="agra__grid">
+      <div class="agra__copy">
+        <div class="kicker">From the city of the Taj</div>
+        <h2>Agra has always known<br>what <em>forever</em> looks like.</h2>
+        <p>For over twenty years we have dressed this city's weddings, anniversaries, Dhanterases and first salaries, from our showroom on the Sikandra-Bodla Road. Some of our customers have been with us for two decades. Their daughters come to us now.</p>
+        <div class="timeline">
+          <div><b>2004</b><span>The showroom opens in Sikandra</span></div>
+          <div><b>916</b><span>100% BIS hallmark gold, every piece</span></div>
+          <div><b>Today</b><span>Natural diamonds, bridal and custom design</span></div>
+        </div>
+      </div>
+      <figure class="agra__photo">
+        <div class="agra__frame"><img src="img/showroom.webp" srcset="img/showroom-900.webp 900w, img/showroom.webp 1600w" sizes="(max-width: 980px) 90vw, 45vw" alt="Inside the S B &amp; Sons showroom in Sikandra, Agra" loading="lazy" decoding="async"></div>
+        <figcaption>The showroom, Sikandra · Agra</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- VOICES -->
+  <section class="voices" id="voices">
+    <div class="voices__score">
+      <b>4.8</b>
+      <div class="stars" aria-label="4.8 out of 5">★★★★★</div>
+      <span>384 reviews on Google</span>
+    </div>
+    <div class="voices__stage" id="quotes">
+      <blockquote class="q is-on"><p>“Have been their customer for 20+ years. Very authentic and reliable jeweller. 100 percent recommended.”</p><cite>Asmita · Google review</cite></blockquote>
+      <blockquote class="q"><p>“Beautiful collection, excellent quality, and truly outstanding service. The staff were friendly and helpful, making it easy to find the perfect piece.”</p><cite>Apurv · Google review</cite></blockquote>
+      <blockquote class="q"><p>“The staff were friendly, knowledgeable and never pressured me into making decisions. A stunning selection of diamond rings, and the value for money is genuinely impressive.”</p><cite>Vishal · Google review</cite></blockquote>
+      <blockquote class="q"><p>“Excellent handling, very courteous, nice rates. This is the best outlet around.”</p><cite>Rajiv · Google review</cite></blockquote>
+    </div>
+    <div class="voices__dots" id="qdots"></div>
+    <a class="btn btn--ghost" href="https://www.google.com/maps/search/?api=1&query=S+B+%26+SONS+JEWELLERS+Sikandra+Agra" target="_blank" rel="noopener">Read all reviews</a>
+  </section>
+
+  <!-- INSTAGRAM WALL -->
+  <section class="wall" id="wall">
+    <div class="wall__stage" aria-hidden="true">
+      <div class="wall__plane" id="wallPlane"></div>
+    </div>
+    <div class="wall__copy">
+      <div class="kicker">@sb_and_sons_jewellers</div>
+      <h2>New designs,<br><em>every week.</em></h2>
+      <a class="btn btn--gold" href="https://www.instagram.com/sb_and_sons_jewellers/" target="_blank" rel="noopener" data-magnetic>Follow on Instagram</a>
+    </div>
+  </section>
+
+  <!-- CUSTOM -->
+  <section class="bespoke">
+    <div class="bespoke__img"><img src="img/gold-set-display.webp" alt="Gold necklace set on display at S B &amp; Sons" loading="lazy" decoding="async"></div>
+    <div class="bespoke__copy">
+      <div class="kicker">Bespoke</div>
+      <h2>Have a design<br>in your <em>mind?</em></h2>
+      <p>Send us a sketch, a screenshot or your mother's old piece. We make custom jewellery regularly, and our team will walk you through gold weight, making and stone charges on an itemised bill.</p>
+      <a class="btn btn--gold" href="https://wa.me/918126560338?text=Hello%20SB%20%26%20Sons%2C%20I%20have%20a%20custom%20design%20in%20mind." target="_blank" rel="noopener" data-magnetic>Share your idea on WhatsApp</a>
+    </div>
+  </section>
+
+  <!-- VISIT -->
+  <section class="visit" id="visit">
+    <div class="visit__copy">
+      <div class="kicker">Visit the showroom</div>
+      <h2>Some things must be<br><em>seen in person.</em></h2>
+      <div class="status" id="status"><i></i><span>Checking hours…</span></div>
+      <address>
+        Mohan Hotel, Near Kargil Petrol Pump,<br>Sikandra-Bodla Road, Sikandra,<br>Agra 282007, Uttar Pradesh
+      </address>
+      <ul class="hours" id="hours">
+        <li data-d="1"><span>Monday</span><span>Closed</span></li>
+        <li data-d="2"><span>Tuesday</span><span>11 AM – 8 PM</span></li>
+        <li data-d="3"><span>Wednesday</span><span>11 AM – 8 PM</span></li>
+        <li data-d="4"><span>Thursday</span><span>11 AM – 8 PM</span></li>
+        <li data-d="5"><span>Friday</span><span>11 AM – 8 PM</span></li>
+        <li data-d="6"><span>Saturday</span><span>11 AM – 8 PM</span></li>
+        <li data-d="0"><span>Sunday</span><span>11 AM – 8 PM</span></li>
+      </ul>
+      <p class="fine">Hours as listed on Google Maps. Cards, Google Pay and cheques accepted.</p>
+      <div class="visit__cta">
+        <a class="btn btn--gold" href="https://wa.me/918126560338" target="_blank" rel="noopener" data-magnetic>WhatsApp +91 81265 60338</a>
+        <a class="btn btn--ghost" href="https://www.google.com/maps/dir/?api=1&destination=S+B+%26+SONS+JEWELLERS+Sikandra+Agra" target="_blank" rel="noopener">Get directions</a>
+      </div>
+    </div>
+    <div class="visit__map">
+      <iframe title="Map to S B &amp; Sons Jewellers" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=S+B+%26+SONS+JEWELLERS+Sikandra+Agra&output=embed"></iframe>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot__mark" aria-hidden="true">
+    <div class="foot__giant">S B &amp; SONS</div>
+    <span class="fg-star" style="--x:8%;--y:26%;--d:0s"></span>
+    <span class="fg-star" style="--x:21%;--y:62%;--d:0.9s"></span>
+    <span class="fg-star" style="--x:35%;--y:18%;--d:1.7s"></span>
+    <span class="fg-star" style="--x:51%;--y:70%;--d:0.4s"></span>
+    <span class="fg-star" style="--x:63%;--y:22%;--d:2.3s"></span>
+    <span class="fg-star" style="--x:78%;--y:58%;--d:1.2s"></span>
+    <span class="fg-star" style="--x:92%;--y:30%;--d:2.8s"></span>
+  </div>
+  <div class="foot__row">
+    <div class="foot__brand"><img src="img/crest.webp" alt="" width="48" height="45"><span>S B &amp; Sons Jewellers<em>Because finishing is our signature.</em></span></div>
+    <div class="foot__links">
+      <a href="https://www.instagram.com/sb_and_sons_jewellers/" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://wa.me/918126560338" target="_blank" rel="noopener">WhatsApp</a>
+      <a href="tel:+918126560338">+91 81265 60338</a>
+    </div>
+  </div>
+  <p class="foot__legal">© 2026 S B &amp; Sons Jewellers, Agra. Product images are design renders of our pieces; visit the showroom to see them in person.</p>
+</footer>
+
+<a class="wa-float" href="https://wa.me/918126560338" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
+  <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3Zm0 23.7c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.7 10.7 0 1 1 16 26.7Zm5.9-8c-.3-.2-1.9-1-2.2-1-.3-.2-.5-.2-.7.1l-1 1.3c-.2.2-.4.2-.7.1a8.8 8.8 0 0 1-4.4-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6 0-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.6 5.7 5 2.1.9 3 1 4 .8.7-.1 1.9-.8 2.2-1.5.3-.8.3-1.4.2-1.5l-.6-.3Z"/></svg>
+</a>
+
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="js/ui.js"></script>
+<script type="module" src="js/scene.js"></script>
+</body>
+</html>
