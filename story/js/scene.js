@@ -802,6 +802,24 @@ function sample(t) {
 const clock = new THREE.Clock();
 let introP = 0, st = 0, dSpin = 0, rSpin = 0, mx = 0, my = 0;
 let seatLock = false, hvx = 99, hvy = 99, wasBgOnly = false, frameN = 0;
+// phones: the chapter text sits at the bottom, so the 3D piece is centred in the free space above it
+const chapterEls = [...document.querySelectorAll(".chapter")];
+let mobNdc = 0.55, mobNdcT = 0.55, mobH = 0.6, mobHT = 0.6, mobMeasT = 0, ringRad = 0, diaRad = 0;
+function measureMobileBand() {
+  const vh = innerHeight;
+  let top = vh * 0.6;
+  for (const c of chapterEls) {
+    const r = c.getBoundingClientRect();
+    if (r.top < vh * 0.5 && r.bottom > vh * 0.5) {
+      const tx = c.querySelector(".chapter__num") || c.querySelector(".chapter__text");
+      top = Math.min(vh * 0.72, tx.getBoundingClientRect().top + 4);
+      break;
+    }
+  }
+  const a = 84, b = Math.max(a + 110, top - 40); // under the header, above the chapter label
+  mobNdcT = 1 - (a + b) / vh;
+  mobHT = 2 * (b - a) / vh;
+}
 const coverEls = [".wall"].map((q) => document.querySelector(q)).filter(Boolean);
 const qRel0 = new THREE.Quaternion(), qRel = new THREE.Quaternion(), qId = new THREE.Quaternion(), qLock = new THREE.Quaternion();
 const qFree = new THREE.Quaternion(), qSeat = new THREE.Quaternion(), eul = new THREE.Euler(), vSeat = new THREE.Vector3(), qSpin = new THREE.Quaternion();
@@ -829,7 +847,24 @@ function frame() {
   st += (S.t - st) * Math.min(1, dt * 6);
   const k = sample(st);
   const mob = S.mobile;
-  const xF = mob ? 0 : 1, yOff = mob ? 0.75 * Math.min(1, st / 0.7) : 0, sF = mob ? 0.78 : 1;
+  if (mob) {
+    const now = performance.now();
+    if (now - mobMeasT > 100) { mobMeasT = now; measureMobileBand(); }
+    mobNdc += (mobNdcT - mobNdc) * Math.min(1, dt * 5); mobH += (mobHT - mobH) * Math.min(1, dt * 5);
+    if (!ringRad) { // unit-scale bounding radii, measured once
+      const sph = new THREE.Sphere(), sc = ring.scale.x, dsc = diamond.scale.x;
+      ring.scale.setScalar(1); diamond.scale.setScalar(1); ring.updateMatrixWorld(true); diamond.updateMatrixWorld(true);
+      new THREE.Box3().setFromObject(ring).getBoundingSphere(sph); ringRad = sph.radius * 0.95;
+      new THREE.Box3().setFromObject(diamond).getBoundingSphere(sph); diaRad = sph.radius * 0.8;
+      ring.scale.setScalar(sc); diamond.scale.setScalar(dsc);
+    }
+  }
+  // world units per NDC unit at the origin plane (camera sits at z ~ 7-9.6, looking at the origin)
+  const mobRamp = Math.min(1, st / 0.7);
+  const yOff = mob ? mobRamp * mobNdc * (k.cam[2] + 1.6) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) : 0;
+  const xF = mob ? 0 : 1, sF = mob ? 0.78 : 1;
+  // largest scale that keeps a piece of radius rad (at depth z) inside the free band
+  const fitCap = (rad, z) => !mob || !rad ? 1e9 : lerp(1e3, (0.9 * mobH * (camera.position.z - z) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / (2 * rad), mobRamp);
 
   // camera with pointer parallax
   mx += (S.mouseX - mx) * 0.04; my += (S.mouseY - my) * 0.04;
@@ -840,7 +875,7 @@ function frame() {
   // ring
   rSpin += dt * (0.25 + Math.abs(S.t - st) * 0.5) * (st > 2.5 ? 0.6 : 1);
   ring.position.set(k.r[0] * xF, k.r[1] + yOff * (k.rOp > 0.5 ? 1 : 0.4), k.r[2]);
-  ring.scale.setScalar(k.r[3] * sF);
+  ring.scale.setScalar(Math.min(k.r[3] * sF, fitCap(ringRad, k.r[2])));
   const spinW = Math.max(0, Math.min(1, (st - 1.15) / 0.5));
   const sway = 0.35 + 0.4 * Math.sin(time * 0.35);
   ring.rotation.set(k.r[4] * (1 - spinW * 0) - 0.55 * (1 - spinW), lerp(sway, rSpin, spinW) + k.r[5], 0);
@@ -853,7 +888,8 @@ function frame() {
   // diamond: free pose → seated pose
   dSpin += dt * k.dSpin;
   diamond.position.set(k.d[0] * xF, k.d[1] + (mob && k.seat < 0.5 ? yOff * 0.9 : 0), k.d[2]);
-  diamond.scale.setScalar(k.d[3] * sF);
+  const dFree = Math.min(k.d[3] * sF, fitCap(diaRad, k.d[2]));
+  diamond.scale.setScalar(dFree);
   eul.set(k.d[4], dSpin + Math.max(0, Math.min(st, 1) - 0.34) * 7, k.d[5]); qFree.setFromEuler(eul);
   if (k.seat > 0.0005) {
     seat.getWorldPosition(vSeat);
@@ -862,7 +898,7 @@ function frame() {
     if (!seatLock) { qRel0.copy(qSeat).invert().multiply(qFree); seatLock = true; }
     const s = k.seat;
     diamond.position.lerp(vSeat, s);
-    diamond.scale.setScalar(lerp(k.d[3] * sF, D_SCALE * ring.scale.x, s));
+    diamond.scale.setScalar(lerp(dFree, D_SCALE * ring.scale.x, s));
     qRel.copy(qRel0).slerp(qId, s); // fixed path from the captured offset to seated: no flips
     qLock.copy(qSeat).multiply(qRel);
     const u = Math.min(1, s / 0.15); qFree.slerp(qLock, u * u * (3 - 2 * u)); // seamless in both scroll directions

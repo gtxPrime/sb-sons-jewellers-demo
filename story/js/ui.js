@@ -369,7 +369,7 @@
       for(var p=0;p<pieces.length;p++){
         var el = pieces[p];
         var cx = el.offsetLeft + x + el.offsetWidth/2;
-        var off = (cx - vw*.62) / vw; // focus slightly right of centre
+        var off = (cx - vw*(vw < 980 ? .5 : .62)) / vw; // focus slightly right of centre (centred on phones)
         var ad = Math.abs(off);
         if(ad < bestD){ bestD = ad; best = p }
         var rot = clamp(-off*38, -55, 55);
