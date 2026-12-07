@@ -896,7 +896,8 @@ function frame() {
 
   // ring
   rSpin += dt * (0.25 + Math.abs(S.t - st) * 0.5) * (st > 2.5 ? 0.6 : 1);
-  ring.position.set(k.r[0] * xF, k.r[1] + yOff, k.r[2]);
+  // phones: an opaque piece sits centred; while it fades it slides out along its desktop path instead of dimming in place
+  ring.position.set(k.r[0] * (mob ? 1 - k.rOp : 1), k.r[1] + yOff, k.r[2]);
   ring.scale.setScalar(Math.min(k.r[3] * sF, fitCap(ringRad, k.r[2])));
   const spinW = Math.max(0, Math.min(1, (st - 1.15) / 0.5));
   const sway = 0.35 + 0.4 * Math.sin(time * 0.35);
@@ -909,7 +910,7 @@ function frame() {
 
   // diamond: free pose → seated pose
   dSpin += dt * k.dSpin;
-  diamond.position.set(k.d[0] * xF, k.d[1] + yOff, k.d[2]);
+  diamond.position.set(k.d[0] * (mob ? 1 - k.dOp : 1), k.d[1] + yOff, k.d[2]);
   const dFree = Math.min(k.d[3] * sF, fitCap(diaRad, k.d[2]));
   diamond.scale.setScalar(dFree);
   eul.set(k.d[4], dSpin + Math.max(0, Math.min(st, 1) - 0.34) * 7, k.d[5]); qFree.setFromEuler(eul);
