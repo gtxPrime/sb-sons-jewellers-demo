@@ -7,6 +7,12 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 const S = window.__story || { t: 0, mouseX: 0, mouseY: 0 };
 const canvas = document.getElementById("gl");
+// The canvas always covers the LARGE viewport (address bar hidden). Phones show/hide their toolbars while
+// scrolling; sizing to innerHeight left an empty strip at the bottom until the next resize.
+const vhProbe = Object.assign(document.createElement("div"), { style: "position:fixed;top:0;left:0;width:0;height:100vh;height:100lvh;visibility:hidden;pointer-events:none" });
+document.documentElement.appendChild(vhProbe);
+let VH = Math.max(innerHeight, vhProbe.offsetHeight);
+const readVH = () => (VH = Math.max(innerHeight, vhProbe.offsetHeight));
 const isPhone = matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 820;
 const lowPower = isPhone || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || innerWidth < 700;
 // pixel budget: sharp on retina laptops, never more than ~3.7M shaded pixels (4K screens, big phones)
@@ -27,14 +33,14 @@ try {
   throw e;
 }
 renderer.setPixelRatio(pickPR());
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(innerWidth, VH);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 renderer.setClearColor(0x070608, 1);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x070608);
-const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(32, innerWidth / VH, 0.1, 100);
 camera.position.set(0, 0, 8);
 
 /* ---------- Studio environment: black room with softboxes (crisp facet highlights) ---------- */
@@ -355,7 +361,7 @@ scene.add(dust);
 /* ---------- Backdrop: slow, warm gradient light instead of flat black ---------- */
 const bgMat = new THREE.ShaderMaterial({
   depthTest: false, depthWrite: false,
-  uniforms: { uTime: { value: 0 }, uAspect: { value: innerWidth / innerHeight }, uHero: { value: 1 }, uTitle: { value: 1 }, uMouse: { value: new THREE.Vector2() } },
+  uniforms: { uTime: { value: 0 }, uAspect: { value: innerWidth / VH }, uHero: { value: 1 }, uTitle: { value: 1 }, uMouse: { value: new THREE.Vector2() } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.); }`,
   fragmentShader: /* glsl */`
     uniform float uTime, uAspect, uHero, uTitle; uniform vec2 uMouse; varying vec2 vUv;
@@ -430,7 +436,7 @@ cGeo.setAttribute("aSeed", new THREE.BufferAttribute(cSeed, 1));
 cGeo.setAttribute("aWord", new THREE.BufferAttribute(cWord, 3));
 const cMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  uniforms: { uTime: { value: 0 }, uConverge: { value: 0 }, uAlpha: { value: 0 }, uWord: { value: 0 }, uIntro: { value: 0 }, uMouse: { value: new THREE.Vector2(99, 99) }, uPR: { value: renderer.getPixelRatio() }, uGem: { value: new THREE.Matrix4() }, uTone: { value: new THREE.Vector3(1, 0, 0) } },
+  uniforms: { uTime: { value: 0 }, uConverge: { value: 0 }, uAlpha: { value: 0 }, uWord: { value: 0 }, uIntro: { value: 0 }, uMouse: { value: new THREE.Vector2(99, 99) }, uPR: { value: renderer.getPixelRatio() }, uGem: { value: new THREE.Matrix4() }, uTone: { value: new THREE.Vector3(1, 0, 0) }, uWG: { value: 1 }, uQS: { value: 1 } },
   vertexShader: /* glsl */`
     attribute vec3 aTarget; attribute float aSeed; attribute vec3 aWord;
     uniform float uTime, uConverge, uPR, uWord, uIntro; uniform vec2 uMouse; uniform mat4 uGem;
@@ -476,7 +482,7 @@ const cMat = new THREE.ShaderMaterial({
       gl_PointSize = min(sz * (1. + vGl * 7. + hov * .5), (8. + vGl * 40.) * uPR);
     }`,
   fragmentShader: /* glsl */`
-    uniform float uAlpha, uWord, uTime; uniform vec3 uTone; // title finish weights: mix, gold, silver
+    uniform float uAlpha, uWord, uTime, uWG, uQS; uniform vec3 uTone; // title finish weights: mix, gold, silver
     varying float vTw; varying float vD; varying float vSeed; varying vec2 vW; varying float vGl; varying float vHov;
     void main(){
       vec2 pc = gl_PointCoord - .5;
@@ -490,27 +496,29 @@ const cMat = new THREE.ShaderMaterial({
       vec3 ice = mix(vec3(.72,.84,1.), vec3(1.), vTw);
       vec3 fire = vSeed > .93 ? vec3(1.,.55,.7) : (vSeed > .86 ? vec3(.55,.9,1.) : ice); // occasional spectral sparks
       // flowing gold <-> silver metal with a moving brushed texture and a light sweep
-      vec2 q = vW;
+      vec2 q = vW * uQS;   // pattern scaled to the word, so small screens get the same gold-silver flow as desktop
       float n = sin(q.x*3.1 + uTime*.55) * sin(q.y*4.3 - uTime*.4) + .6*sin((q.x + q.y)*1.7 + uTime*.3) + .35*sin(q.x*9. - q.y*2. + uTime*1.1);
       float band = .5 + .5*sin(q.x*.75 - q.y*.5 + uTime*.35 + n*.9);
       vec3 gold = vec3(1., .72, .34), champ = vec3(1., .9, .7), silver = vec3(.82, .87, .98);
       float sv = uTone.x * smoothstep(.3, .8, band) + uTone.z;    // gold-only pins this to 0, silver-only to 1
       vec3 metal = mix(gold, silver, sv);
       metal = mix(metal, champ, .35*smoothstep(.4, .9, .5 + .5*n) * (1. - uTone.z));
-      metal = mix(metal, vec3(1., .64, .24), .35 * uTone.y);         // gold-only: a richer, deeper gold
+      metal = mix(metal, vec3(1., .58, .16), .62 * uTone.y);         // gold-only: rich, saturated yellow gold
+      metal *= 1. - .1 * uTone.y;                                    // a touch less exposure so it never washes to white
       float sweep = exp(-pow((q.x - q.y*.35 - (mod(uTime*.9, 16.) - 8.)) / .55, 2.));
       metal *= .75 + .35*(.5 + .5*n);
       metal += sweep * .9 * vec3(1., .97, .9);
       float g = uWord * (1. - smoothstep(.15, .75, vD));
       vec3 col = mix(fire*(1.1+vTw*.9), metal*(1.05 + vTw*.4) * (1. + vHov * .7), g);
       col = mix(col, vec3(1.25, 1.18, 1.05) * 2.4, gk * g);
-      gl_FragColor = vec4(col, a*uAlpha*mix(.5+.5*vTw, .66 + .25*vTw + sweep*.2 + vHov*.25 + gk, g));
+      // uWG: small letters on phones pack grains densely; weaker grains keep the gold/silver from summing to white
+      gl_FragColor = vec4(col, a*uAlpha*mix(.5+.5*vTw, (.66 + .25*vTw + sweep*.2 + vHov*.25 + gk) * mix(1., uWG, 1. - gk), g));
     }`,
 });
 function buildWord() {
   const lines = document.querySelectorAll(".hero__line");
   if (!lines.length) return;
-  const W = innerWidth, H = innerHeight, sc = 0.5;
+  const W = innerWidth, H = VH, sc = 0.5;
   const cv = document.createElement("canvas"); cv.width = Math.ceil(W * sc); cv.height = Math.ceil(H * sc);
   const x = cv.getContext("2d"); x.scale(sc, sc); x.fillStyle = "#fff";
   // measure against the hero (pinned at the top of the page), so scroll position never matters
@@ -542,6 +550,9 @@ function buildWord() {
     cWord.set([(px / W * 2 - 1) * hw, (1 - py / H * 2) * hh, (Math.random() - .5) * .06], i * 3);
   }
   cGeo.attributes.aWord.needsUpdate = true;
+  let x0 = 1e9, x1 = -1e9;
+  for (let i = 0; i < CN; i++) { const v = cWord[i * 3]; if (v < x0) x0 = v; if (v > x1) x1 = v; }
+  cMat.uniforms.uQS.value = x1 > x0 ? Math.max(1, 4.6 / (x1 - x0)) : 1; // desktop word (~4.6 units) keeps its tuned look
   cMat.uniforms.uWord.value = 1;
   wordReady = true;
 }
@@ -587,11 +598,11 @@ function ringAsLetter(time) {
   const base = r.top + oMetrics.fbAsc * fs;
   const cy = base - (oMetrics.aAsc - oMetrics.aDesc) * fs / 2, cx = r.left + r.width / 2;
   const dpx = Math.max(oMetrics.aAsc + oMetrics.aDesc, oMetrics.w) * fs;
-  _o.set(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, 0.5).unproject(camera);
+  _o.set(cx / innerWidth * 2 - 1, 1 - cy / VH * 2, 0.5).unproject(camera);
   _dir.copy(_o).sub(camera.position).normalize();
   const planeZ = 2.2, dist = (planeZ - camera.position.z) / _dir.z;
   _oPos.copy(camera.position).addScaledVector(_dir, dist);
-  const worldD = dpx / innerHeight * 2 * Math.abs(dist * _dir.z) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const worldD = dpx / VH * 2 * Math.abs(dist * _dir.z) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const sO = (worldD / 2) / (R + TUBE * 0.6);
   // blend from the keyframed pose to the letter pose
   ring.position.lerp(_oPos, wp);
@@ -749,11 +760,11 @@ function updateFoot(time, dt) {
   fUniforms.uTime.value = time;
   // element centre -> point on the z = 0 plane; pixels -> world units at that depth
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  _fo.set(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, 0.5).unproject(camera);
+  _fo.set(cx / innerWidth * 2 - 1, 1 - cy / VH * 2, 0.5).unproject(camera);
   _fd.copy(_fo).sub(camera.position).normalize();
   const dist = -camera.position.z / _fd.z;
   fUniforms.uOrigin.value.copy(camera.position).addScaledVector(_fd, dist);
-  fUniforms.uScale.value = 2 * Math.abs(dist * _fd.z) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
+  fUniforms.uScale.value = 2 * Math.abs(dist * _fd.z) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / VH;
   fUniforms.uQS.value = 8 / Math.max(1e-3, r.width * fUniforms.uScale.value); // same gold-silver band count as the hero word
   const hh = camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   fUniforms.uMouse.value.set(S.mobile ? 99 : S.mouseX * hh * camera.aspect, S.mobile ? 99 : -S.mouseY * hh);
@@ -761,10 +772,10 @@ function updateFoot(time, dt) {
 }
 
 /* ---------- Post ---------- */
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: lowPower ? 0 : 4 }));
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, VH, { type: THREE.HalfFloatType, samples: lowPower ? 0 : 4 }));
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.14, 0.3, 0.96);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, VH), 0.14, 0.3, 0.96);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -827,7 +838,7 @@ let seatLock = false, hvx = 99, hvy = 99, wasBgOnly = false, frameN = 0;
 const chapterEls = [...document.querySelectorAll(".chapter")];
 let mobNdc = 0.55, mobNdcT = 0.55, mobH = 0.6, mobHT = 0.6, mobMeasT = 0, ringRad = 0, diaRad = 0;
 function measureMobileBand() {
-  const vh = innerHeight;
+  const vh = VH; // pinned chapters are 100vh = the large viewport, same frame as the canvas
   let top = vh * 0.6;
   for (const c of chapterEls) {
     const r = c.getBoundingClientRect();
@@ -838,7 +849,7 @@ function measureMobileBand() {
       break;
     }
   }
-  const a = 84, b = Math.max(a + 110, top - 40); // under the header, above the chapter label
+  const a = 78, b = Math.max(a + 130, top - 34); // under the header, above the chapter label
   mobNdcT = 1 - (a + b) / vh;
   mobHT = 2 * (b - a) / vh;
 }
@@ -859,7 +870,7 @@ function adapt(rawDt) {
     if (qLevel === 1) renderer.setPixelRatio(Math.max(1, basePR * 0.75));
     if (qLevel === 2) { diamondMat.defines.BOUNCES = 3; diamondMat.needsUpdate = true; renderer.setPixelRatio(1); }
     if (qLevel === 3) { renderer.setPixelRatio(0.75); bloom.enabled = false; }
-    resize();
+    resize(true);
   }
 }
 function frame() {
@@ -882,7 +893,7 @@ function frame() {
     if (!ringRad) { // unit-scale bounding radii, measured once
       const sph = new THREE.Sphere(), sc = ring.scale.x, dsc = diamond.scale.x;
       ring.scale.setScalar(1); diamond.scale.setScalar(1); ring.updateMatrixWorld(true); diamond.updateMatrixWorld(true);
-      new THREE.Box3().setFromObject(ring).getBoundingSphere(sph); ringRad = sph.radius * 0.95;
+      new THREE.Box3().setFromObject(ring).getBoundingSphere(sph); ringRad = sph.radius * 0.85;
       new THREE.Box3().setFromObject(diamond).getBoundingSphere(sph); diaRad = sph.radius * 0.8;
       ring.scale.setScalar(sc); diamond.scale.setScalar(dsc);
     }
@@ -890,9 +901,9 @@ function frame() {
   // world units per NDC unit at the origin plane (camera sits at z ~ 7-9.6, looking at the origin)
   const mobRamp = Math.min(1, st / 0.7);
   const yOff = mob ? mobRamp * mobNdc * (k.cam[2] + 1.6) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) - focusY(st, k) : 0;
-  const xF = mob ? 0 : 1, sF = mob ? 0.78 : 1;
+  const xF = mob ? 0 : 1, sF = mob ? 0.9 : 1;
   // largest scale that keeps a piece of radius rad (at depth z) inside the free band
-  const fitCap = (rad, z) => !mob || !rad ? 1e9 : lerp(1e3, (0.9 * mobH * (camera.position.z - z) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / (2 * rad), mobRamp);
+  const fitCap = (rad, z) => !mob || !rad ? 1e9 : lerp(1e3, (1.0 * mobH * (camera.position.z - z) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / (2 * rad), mobRamp);
 
   // camera with pointer parallax
   mx += (S.mouseX - mx) * 0.04; my += (S.mouseY - my) * 0.04;
@@ -958,6 +969,7 @@ function frame() {
   for (const g of glints) g.material.opacity = 0.85 * k.dOp * k.dOp;
   diamond.updateMatrixWorld();
   cMat.uniforms.uTime.value = time;
+  cMat.uniforms.uWG.value = innerWidth < 700 ? 0.6 : innerWidth < 1100 ? 0.8 : 1;
   { // ease the title between Mix / Gold / Silver
     const tn = S.tone | 0, tv = cMat.uniforms.uTone.value, e = Math.min(1, dt * 4);
     tv.x += ((tn === 0 ? 1 : 0) - tv.x) * e; tv.y += ((tn === 1 ? 1 : 0) - tv.y) * e; tv.z += ((tn === 2 ? 1 : 0) - tv.z) * e;
@@ -988,7 +1000,7 @@ function frame() {
   bgMat.uniforms.uHero.value = 1 - 0.42 * Math.max(0, Math.min(1, (st - 0.55) / 0.3));
   bgMat.uniforms.uTitle.value = 1 - Math.max(0, Math.min(1, st / 0.12));
   bgMat.uniforms.uMouse.value.set(mx, -my);
-  bgMat.uniforms.uAspect.value = innerWidth / innerHeight;
+  bgMat.uniforms.uAspect.value = innerWidth / VH;
   pMat.uniforms.uConverge.value = k.conv;
   pMat.uniforms.uAlpha.value = k.dust;
   dust.visible = k.dust > 0.005;
@@ -1012,15 +1024,20 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-function resize() {
-  camera.aspect = innerWidth / innerHeight;
-  camera.fov = innerWidth < innerHeight ? 44 : 32;
+let lastW = 0, lastVH = 0;
+function resize(force) {
+  readVH();
+  // toolbar show/hide only changes innerHeight, not the large viewport: nothing to redo
+  if (force !== true && innerWidth === lastW && VH === lastVH) return;
+  lastW = innerWidth; lastVH = VH;
+  camera.aspect = innerWidth / VH;
+  camera.fov = innerWidth < VH ? 44 : 32;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, VH);
   composer.setPixelRatio(renderer.getPixelRatio());
-  composer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, VH);
   const bs = lowPower ? 0.6 : 1; // half-res glow looks identical, costs a third
-  bloom.setSize(Math.round(innerWidth * bs), Math.round(innerHeight * bs));
+  bloom.setSize(Math.round(innerWidth * bs), Math.round(VH * bs));
 }
 addEventListener("resize", resize);
 resize();
