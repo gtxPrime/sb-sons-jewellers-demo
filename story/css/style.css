@@ -562,14 +562,3 @@ html.no-gl .hero__tone{display:none}
   .hero__word{gap:.3em;font-size:min(12.4vw,11vh);letter-spacing:.05em}
   .hero__tone button{padding:7px 11px;letter-spacing:.22em}
 }
-/* ---------- title intro: giant letters full of flipping photos pull back to the hero title ---------- */
-.mv{position:fixed;inset:0;z-index:89;display:none;background:#070608;overflow:hidden;cursor:pointer}
-.mv.on{display:block}
-.mv__pics,.mv__gold{position:absolute;inset:0}
-.mv__pics{will-change:transform}
-.mv__pics img{display:none}
-.mv__pics canvas{position:absolute;inset:0;width:100%;height:100%;display:block;filter:saturate(1.12) contrast(1.1)}
-.mv__gold{opacity:0;background:linear-gradient(100deg,#7a5318 0%,#e7c77a 22%,#fff1c8 34%,#c99a45 48%,#d9dce2 62%,#ffffff 72%,#9ea3ad 86%,#e8ebf0 100%)}
-.mv__svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.mv__ink{opacity:0}
-.mv.out{opacity:0;transition:opacity .75s cubic-bezier(.4,0,.2,1)}

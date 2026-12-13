@@ -976,7 +976,6 @@ function frame() {
   }
   cMat.uniforms.uConverge.value = k.carb;
   if (wordReady && document.querySelector(".hero.revealed")) cMat.uniforms.uIntro.value = Math.min(1, cMat.uniforms.uIntro.value + dt / 1.05);
-  window.__heroIntro = wordReady ? cMat.uniforms.uIntro.value : 0;
   {
     const camZ = 8 + (S.mobile ? 1.6 : 0), hh = camZ * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const on = st < 0.1 && !S.mobile;
