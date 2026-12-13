@@ -443,10 +443,110 @@
   function finish(){
     bar.style.width = "100%"; pct.textContent = "100";
     $("#loader").classList.add("done");
-    document.body.classList.remove("is-loading");
-    setTimeout(function(){ $(".hero").classList.add("revealed") }, 350);
-    
-    if(lenis) lenis.start();
     measure();
+    titleIntro(function(){ $(".hero").classList.add("revealed") }, function(){
+      document.body.classList.remove("is-loading");
+      if(lenis) lenis.start();
+      measure();
+    });
   }
+
+  /* ---------- title intro: the title starts huge and pulls back to its place ----------
+     Painted on one canvas each frame: a gold-silver title rushes back from far too close, trailing
+     soft motion echoes, settles with a glow and a light sweep, then hands over to the particle title.
+     reveal() fires while it settles so the particles form underneath; end() fires once the overlay
+     has gone. Tap, key or wheel skips. */
+  function titleIntro(reveal, end){
+    var mv = $("#marvel"), lines = $$(".hero__line");
+    if(!mv || reduce || !lines.length || scrollY > 40 || document.documentElement.classList.contains("no-gl")){
+      setTimeout(reveal, 350); end(); if(mv) mv.parentNode.removeChild(mv); return;
+    }
+    // letters laid out exactly as the particle title is drawn (scene.js buildWord), so the hand-over lines up
+    var texts = [], x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, mc = mctx();
+    lines.forEach(function(el){
+      var cs = getComputedStyle(el), r = el.getBoundingClientRect(), fs = parseFloat(cs.fontSize);
+      var ty = new DOMMatrix(cs.transform === "none" ? undefined : cs.transform).m42;  // ignore the reveal slide
+      var font = cs.fontWeight + " " + fs + "px " + cs.fontFamily;
+      mc.font = font; if("letterSpacing" in mc) mc.letterSpacing = cs.letterSpacing;
+      var m = mc.measureText("S"), asc = m.fontBoundingBoxAscent || fs * .9, desc = m.fontBoundingBoxDescent || fs * .25;
+      var pl = parseFloat(cs.paddingLeft) || 0, pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
+      var lx = r.left + pl, base = r.top - ty + pt + (r.height - pt - pb - (asc + desc)) / 2 + asc;
+      var str = el.textContent.toUpperCase(), cap = m.actualBoundingBoxAscent || fs * .72;
+      texts.push({ s: str, x: lx, y: base, font: font, ls: cs.letterSpacing });
+      x0 = Math.min(x0, lx); x1 = Math.max(x1, lx + mc.measureText(str).width);
+      y0 = Math.min(y0, base - cap); y1 = Math.max(y1, base);
+    });
+    var ox = (x0 + x1) / 2, oy = (y0 + y1) / 2;             // pull straight back out of the title's centre
+    var mob = vw < 980, dpr = Math.min(devicePixelRatio || 1, mob ? 2 : 1.5);
+    var W = Math.round(vw * dpr), H = Math.round(innerHeight * dpr);
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = H; mv.appendChild(cv);
+    var c = cv.getContext("2d");
+    // gold on the left to silver on the right, like the particle title
+    var metal = c.createLinearGradient(x0, y0, x1, y1);
+    [[0,"#9a6a22"],[.14,"#f4d68e"],[.28,"#fff5d6"],[.42,"#cf9f48"],[.56,"#e4e7ed"],[.7,"#ffffff"],[.85,"#a8adb7"],[1,"#eef0f4"]]
+      .forEach(function(s){ metal.addColorStop(s[0], s[1]) });
+
+    var S0 = mob ? 5 : 7, lnS0 = Math.log(S0);
+    var ZOOM = 2300, REVEAL = 1900, FADE = 2700, LIMIT = 6000;
+    var seg = function(t, a, b){ return clamp((t - a) / (b - a), 0, 1) };
+    // fast pull-back that glides into place with no visible stop
+    var ease = function(p){ return 1 - Math.pow(1 - p, 4) };
+    var inOut = function(p){ return p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2 };
+    function scaleAt(t){ return Math.exp(lnS0 * (1 - ease(seg(t, 0, ZOOM)))) }
+
+    function letters(s, mode){
+      c.setTransform(dpr * s, 0, 0, dpr * s, dpr * (ox - s * ox), dpr * (oy - s * oy));
+      texts.forEach(function(o){
+        c.font = o.font; if("letterSpacing" in c) c.letterSpacing = o.ls;
+        mode === "s" ? c.strokeText(o.s, o.x, o.y) : c.fillText(o.s, o.x, o.y);
+      });
+    }
+    function draw(t){
+      var s = scaleAt(t), a = inOut(seg(t, 0, 420));
+      c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; c.shadowBlur = 0;
+      c.globalAlpha = 1; c.fillStyle = "#070608"; c.fillRect(0, 0, W, H);
+      // motion echoes: where the title was a moment ago, fading with speed
+      var speed = clamp((scaleAt(t - 60) - s) / s * 6, 0, 1);
+      if(speed > .02){
+        c.fillStyle = metal;
+        for(var i = 4; i >= 1; i--){ c.globalAlpha = a * speed * .16 / i; letters(scaleAt(t - i * 28), "f") }
+      }
+      // the title, with a warm glow that tightens as it settles
+      var settle = seg(t, ZOOM * .55, ZOOM);
+      c.globalAlpha = a; c.fillStyle = metal;
+      c.shadowColor = "rgba(232,190,110," + (.55 - .25 * settle) + ")"; c.shadowBlur = dpr * (40 - 22 * settle);
+      letters(s, "f");
+      c.shadowBlur = 0;
+      // a fine bright rim keeps the edges crisp
+      c.globalAlpha = a * .5; c.strokeStyle = "rgba(255,248,228,.9)"; c.lineWidth = .8 / s; letters(s, "s");
+      // a light sweep runs across once it lands
+      var sw = seg(t, ZOOM * .7, ZOOM * .7 + 900);
+      if(sw > 0 && sw < 1){
+        var u = x0 + (x1 - x0) * (sw * 1.5 - .25), band = (x1 - x0) * .1;
+        var sh = c.createLinearGradient(u - band, 0, u + band, 0);
+        sh.addColorStop(0, "rgba(255,255,255,0)"); sh.addColorStop(.5, "rgba(255,252,238,.9)"); sh.addColorStop(1, "rgba(255,255,255,0)");
+        c.globalAlpha = 1; c.globalCompositeOperation = "lighter"; c.fillStyle = sh; letters(s, "f");
+        c.globalCompositeOperation = "source-over";
+      }
+    }
+
+    // wait for the loader to mostly clear, so the giant first moments are actually seen
+    var start = performance.now() + 550, revealed = false, fadeAt = 0, gone = false;
+    draw(0); mv.classList.add("on");
+    function skip(){ start = Math.min(start, performance.now() - FADE) }
+    ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function(ev){ addEventListener(ev, skip, {passive:true, once:true}) });
+    (function step(now){
+      var t = Math.max(0, now - start);
+      draw(Math.min(t, ZOOM + 1200));
+      if(!revealed && t >= REVEAL){ revealed = true; reveal() }
+      // hand over once the particle title underneath has formed (or stop waiting)
+      if(!fadeAt && t >= FADE && ((window.__heroIntro || 0) > .97 || t > LIMIT)){ fadeAt = t; mv.classList.add("out") }
+      if(fadeAt && t >= fadeAt + 900){
+        if(!gone){ gone = true; mv.parentNode.removeChild(mv); end() }
+        return;
+      }
+      requestAnimationFrame(step);
+    })(start);
+  }
+  var _mc; function mctx(){ return _mc || (_mc = document.createElement("canvas").getContext("2d")) }
 })();
