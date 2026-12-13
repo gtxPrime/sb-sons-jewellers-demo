@@ -451,102 +451,166 @@
     });
   }
 
-  /* ---------- title intro: the title starts huge and pulls back to its place ----------
-     Painted on one canvas each frame: a gold-silver title rushes back from far too close, trailing
-     soft motion echoes, settles with a glow and a light sweep, then hands over to the particle title.
-     reveal() fires while it settles so the particles form underneath; end() fires once the overlay
-     has gone. Tap, key or wheel skips. */
+  /* ---------- title intro: polished metal letters fly in, then a light turns them into the particle title ----------
+     Each letter is pre-rendered once as a bevelled gold/silver sprite (plus a soft glow), so every frame
+     is a handful of image draws. Letters arrive from far too close, centre first, out of a wide spread;
+     the black lifts so the hero builds behind them; then a beam sweeps across, wiping the solid letters
+     away to reveal the particle title (already formed underneath) and throwing off sparks.
+     reveal() starts the particles early, hidden under the black; end() fires once it is all gone.
+     Tap, key or wheel jumps to the sweep. */
   function titleIntro(reveal, end){
     var mv = $("#marvel"), lines = $$(".hero__line");
     if(!mv || reduce || !lines.length || scrollY > 40 || document.documentElement.classList.contains("no-gl")){
       setTimeout(reveal, 350); end(); if(mv) mv.parentNode.removeChild(mv); return;
     }
-    // letters laid out exactly as the particle title is drawn (scene.js buildWord), so the hand-over lines up
-    var texts = [], x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, mc = mctx();
+    var mob = vw < 980, dpr = Math.min(devicePixelRatio || 1, 1.5);
+    var W = Math.round(vw * dpr), H = Math.round(innerHeight * dpr);
+    var tone = 0; try { tone = +localStorage.getItem("sbTone") || 0 } catch(e){}
+
+    // ---- letters, laid out exactly where the particle title draws them (scene.js buildWord)
+    var L = [], x0 = 1e9, x1 = -1e9, mc = mctx(), capH = 0, fsMax = 0;
     lines.forEach(function(el){
       var cs = getComputedStyle(el), r = el.getBoundingClientRect(), fs = parseFloat(cs.fontSize);
       var ty = new DOMMatrix(cs.transform === "none" ? undefined : cs.transform).m42;  // ignore the reveal slide
-      var font = cs.fontWeight + " " + fs + "px " + cs.fontFamily;
-      mc.font = font; if("letterSpacing" in mc) mc.letterSpacing = cs.letterSpacing;
+      var font = cs.fontWeight + " " + fs + "px " + cs.fontFamily, ls = parseFloat(cs.letterSpacing) || 0;
+      mc.font = font; if("letterSpacing" in mc) mc.letterSpacing = "0px";
       var m = mc.measureText("S"), asc = m.fontBoundingBoxAscent || fs * .9, desc = m.fontBoundingBoxDescent || fs * .25;
+      var cap = m.actualBoundingBoxAscent || fs * .72;
       var pl = parseFloat(cs.paddingLeft) || 0, pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
-      var lx = r.left + pl, base = r.top - ty + pt + (r.height - pt - pb - (asc + desc)) / 2 + asc;
-      var str = el.textContent.toUpperCase(), cap = m.actualBoundingBoxAscent || fs * .72;
-      texts.push({ s: str, x: lx, y: base, font: font, ls: cs.letterSpacing });
-      x0 = Math.min(x0, lx); x1 = Math.max(x1, lx + mc.measureText(str).width);
-      y0 = Math.min(y0, base - cap); y1 = Math.max(y1, base);
+      var x = r.left + pl, base = r.top - ty + pt + (r.height - pt - pb - (asc + desc)) / 2 + asc;
+      el.textContent.toUpperCase().split("").forEach(function(ch){
+        var w = mc.measureText(ch).width;
+        if(ch.trim()) L.push({ ch: ch, x: x, w: w, base: base, font: font, fs: fs, asc: asc, desc: desc, cap: cap });
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x + w);
+        x += w + ls;
+      });
+      capH = Math.max(capH, cap); fsMax = Math.max(fsMax, fs);
     });
-    var ox = (x0 + x1) / 2, oy = (y0 + y1) / 2;             // pull straight back out of the title's centre
-    var mob = vw < 980, dpr = Math.min(devicePixelRatio || 1, mob ? 2 : 1.5);
-    var W = Math.round(vw * dpr), H = Math.round(innerHeight * dpr);
+    if(!L.length){ setTimeout(reveal, 350); end(); mv.parentNode.removeChild(mv); return; }
+    var ox = (x0 + x1) / 2, oy = L[0].base - capH / 2;
+
+    // ---- metal palettes: mixed gold → silver across the word, or all gold / all silver as the visitor chose
+    var GOLD = ["#fff6d8","#f7d68c","#c39443","#8e6324","#d6a752","#fff1c4","#b88a3c"];
+    var SILV = ["#ffffff","#eef0f5","#a9aeb8","#767b86","#d1d4db","#ffffff","#a4a9b3"];
+    var STOPS = [0,.2,.46,.56,.72,.93,1];
+    function hx(h){ return [parseInt(h.substr(1,2),16), parseInt(h.substr(3,2),16), parseInt(h.substr(5,2),16)] }
+    function mixc(a, b, k){ a = hx(a); b = hx(b); return "rgb(" + [0,1,2].map(function(i){ return Math.round(a[i] + (b[i] - a[i]) * k) }).join(",") + ")" }
+
+    // ---- pre-render each letter: bevelled metal body + fine bright rim, and a separate soft glow
+    var R = Math.min(2.2, dpr * 1.5);
+    L.forEach(function(o, i){
+      var k = tone === 1 ? 0 : tone === 2 ? 1 : clamp(((o.x + o.w / 2) - x0) / (x1 - x0) * 1.25 - .12, 0, 1);
+      o.k = k;
+      var pad = o.fs * .4, lw = o.w + pad * 2, lh = o.asc + o.desc + pad * 2;
+      o.lw = lw; o.lh = lh; o.gx = pad + o.w / 2; o.gy = pad + o.asc - o.cap / 2;   // glyph centre inside the sprite
+      o.cx = o.x + o.w / 2; o.cy = o.base - o.cap / 2;                            // glyph centre on screen
+      function sprite(){ var s = document.createElement("canvas"); s.width = Math.ceil(lw * R); s.height = Math.ceil(lh * R);
+        var x = s.getContext("2d"); x.scale(R, R); x.font = o.font; x.textBaseline = "alphabetic"; return [s, x] }
+      var a = sprite(), c1 = a[1], by = pad + o.asc;
+      var g = c1.createLinearGradient(0, by - o.cap, 0, by);
+      STOPS.forEach(function(st, j){ g.addColorStop(st, mixc(GOLD[j], SILV[j], k)) });
+      c1.fillStyle = g; c1.fillText(o.ch, pad, by);
+      c1.globalCompositeOperation = "source-atop";                     // a soft sheen across the upper half
+      var sh = c1.createLinearGradient(pad, by - o.cap, pad + o.w, by);
+      sh.addColorStop(0, "rgba(255,255,255,.28)"); sh.addColorStop(.5, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(255,255,255,.12)");
+      c1.fillStyle = sh; c1.fillRect(0, 0, lw, lh);
+      c1.globalCompositeOperation = "source-over";
+      c1.lineWidth = Math.max(.6, o.fs * .007); c1.strokeStyle = "rgba(255,250,236,.5)"; c1.strokeText(o.ch, pad, by);
+      o.img = a[0];
+      var b = sprite(), c2 = b[1];
+      c2.shadowColor = mixc("#e9b764", "#dfe6f5", k); c2.shadowBlur = o.fs * .16 * R;
+      c2.fillStyle = mixc("#e9b764", "#dfe6f5", k); c2.globalAlpha = .55; c2.fillText(o.ch, pad, by);
+      o.glow = b[0];
+    });
+    // centre-out arrival order
+    var order = L.map(function(o, i){ return i }).sort(function(a, b){ return Math.abs(L[a].cx - ox) - Math.abs(L[b].cx - ox) });
+    order.forEach(function(idx, n){ L[idx].d = n * 55 });
+
+    // ---- spark points sampled from the finished word, used as the light turns metal into glitter
+    var sparks = [];
+    (function(){
+      var sc = .25, cw = Math.ceil(vw * sc), ch = Math.ceil(innerHeight * sc), cv = document.createElement("canvas");
+      cv.width = cw; cv.height = ch; var x = cv.getContext("2d"); x.scale(sc, sc); x.fillStyle = "#fff";
+      L.forEach(function(o){ x.font = o.font; x.fillText(o.ch, o.x, o.base) });
+      var d = x.getImageData(0, 0, cw, ch).data;
+      for(var yy = 0; yy < ch; yy++) for(var xx = 0; xx < cw; xx++) if(d[(yy * cw + xx) * 4 + 3] > 120 && Math.random() < .6)
+        sparks.push({ x: xx / sc, y: yy / sc, r: Math.random(), k: tone === 1 ? 0 : tone === 2 ? 1 : clamp((xx / sc - x0) / (x1 - x0), 0, 1) });
+    })();
+
     var cv = document.createElement("canvas"); cv.width = W; cv.height = H; mv.appendChild(cv);
     var c = cv.getContext("2d");
-    // gold on the left to silver on the right, like the particle title
-    var metal = c.createLinearGradient(x0, y0, x1, y1);
-    [[0,"#9a6a22"],[.14,"#f4d68e"],[.28,"#fff5d6"],[.42,"#cf9f48"],[.56,"#e4e7ed"],[.7,"#ffffff"],[.85,"#a8adb7"],[1,"#eef0f4"]]
-      .forEach(function(s){ metal.addColorStop(s[0], s[1]) });
+    mv.style.background = "transparent";
 
-    var S0 = mob ? 5 : 7, lnS0 = Math.log(S0);
-    var ZOOM = 2300, REVEAL = 1900, FADE = 2700, LIMIT = 6000;
+    var S0 = mob ? 5.5 : 8, lnS0 = Math.log(S0), FLY = 1900, REVEAL = 700, LIFT = [1900, 2700], SWEEP = 1150, SWEEP_AT = 2550, LIMIT = 6500;
     var seg = function(t, a, b){ return clamp((t - a) / (b - a), 0, 1) };
-    // fast pull-back that glides into place with no visible stop
-    var ease = function(p){ return 1 - Math.pow(1 - p, 4) };
-    var inOut = function(p){ return p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2 };
-    function scaleAt(t){ return Math.exp(lnS0 * (1 - ease(seg(t, 0, ZOOM)))) }
+    var outQ = function(p){ return 1 - Math.pow(1 - p, 5) };                 // long, fluid glide into place
+    var inOut = function(p){ return p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2 };
+    var band = (x1 - x0) * .16;
 
-    function letters(s, mode){
-      c.setTransform(dpr * s, 0, 0, dpr * s, dpr * (ox - s * ox), dpr * (oy - s * oy));
-      texts.forEach(function(o){
-        c.font = o.font; if("letterSpacing" in c) c.letterSpacing = o.ls;
-        mode === "s" ? c.strokeText(o.s, o.x, o.y) : c.fillText(o.s, o.x, o.y);
-      });
+    function letter(o, t, alphaMul){
+      var p = seg(t - o.d, 0, FLY), e = outQ(p), s = Math.exp(lnS0 * (1 - e));
+      var spread = 1 + .55 * (1 - e);                                       // letters arrive wide apart, then close up
+      var X = ox + (o.cx - ox) * s * spread, Y = oy + (o.cy - oy) * s;
+      var a = inOut(seg(t - o.d, 0, 520)) * alphaMul;
+      if(a <= 0.003) return e;
+      var w = o.lw * s, h = o.lh * s, dx = X - o.gx * s, dy = Y - o.gy * s;
+      if(dx > vw || dy > innerHeight || dx + w < 0 || dy + h < 0) return e;   // off screen while still huge
+      if(s < 2.2){ c.globalAlpha = a * .38 * (1 - (s - 1) / 1.2 * .5); c.drawImage(o.glow, dx * dpr, dy * dpr, w * dpr, h * dpr) }
+      c.globalAlpha = a; c.drawImage(o.img, dx * dpr, dy * dpr, w * dpr, h * dpr);
+      return e;
     }
+
+    var start = performance.now() + 550, sweepAt = 0, revealed = false, gone = false;
     function draw(t){
-      var s = scaleAt(t), a = inOut(seg(t, 0, 420));
-      c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; c.shadowBlur = 0;
-      c.globalAlpha = 1; c.fillStyle = "#070608"; c.fillRect(0, 0, W, H);
-      // motion echoes: where the title was a moment ago, fading with speed
-      var speed = clamp((scaleAt(t - 60) - s) / s * 6, 0, 1);
-      if(speed > .02){
-        c.fillStyle = metal;
-        for(var i = 4; i >= 1; i--){ c.globalAlpha = a * speed * .16 / i; letters(scaleAt(t - i * 28), "f") }
-      }
-      // the title, with a warm glow that tightens as it settles
-      var settle = seg(t, ZOOM * .55, ZOOM);
-      c.globalAlpha = a; c.fillStyle = metal;
-      c.shadowColor = "rgba(232,190,110," + (.55 - .25 * settle) + ")"; c.shadowBlur = dpr * (40 - 22 * settle);
-      letters(s, "f");
-      c.shadowBlur = 0;
-      // a fine bright rim keeps the edges crisp
-      c.globalAlpha = a * .5; c.strokeStyle = "rgba(255,248,228,.9)"; c.lineWidth = .8 / s; letters(s, "s");
-      // a light sweep runs across once it lands
-      var sw = seg(t, ZOOM * .7, ZOOM * .7 + 900);
-      if(sw > 0 && sw < 1){
-        var u = x0 + (x1 - x0) * (sw * 1.5 - .25), band = (x1 - x0) * .1;
-        var sh = c.createLinearGradient(u - band, 0, u + band, 0);
-        sh.addColorStop(0, "rgba(255,255,255,0)"); sh.addColorStop(.5, "rgba(255,252,238,.9)"); sh.addColorStop(1, "rgba(255,255,255,0)");
-        c.globalAlpha = 1; c.globalCompositeOperation = "lighter"; c.fillStyle = sh; letters(s, "f");
-        c.globalCompositeOperation = "source-over";
+      c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+      c.clearRect(0, 0, W, H);
+      // black that lifts once the letters land, so the hero builds up behind them
+      var bg = 1 - inOut(seg(t, LIFT[0], LIFT[1]));
+      if(bg > 0){ c.fillStyle = "rgba(7,6,8," + bg + ")"; c.fillRect(0, 0, W, H) }
+      // motion echoes while the letters are still rushing in
+      L.forEach(function(o){ letter(o, t, 1) });
+      // the light: wipe the solid letters away left → right, reveal the particle title, throw sparks
+      if(sweepAt && t > sweepAt){
+        var sp = inOut(seg(t, sweepAt, sweepAt + SWEEP)), u = (x0 - band) + (x1 - x0 + band * 2.2) * sp;
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.globalCompositeOperation = "destination-out";
+        var er = c.createLinearGradient(u - band, 0, u, 0);
+        er.addColorStop(0, "rgba(0,0,0,1)"); er.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = er; c.fillRect(0, 0, Math.min(vw, u + 1), innerHeight);
+        c.globalCompositeOperation = "source-atop";                        // bright edge on what metal remains
+        var gl = c.createLinearGradient(u - band * .2, 0, u + band * .9, 0);
+        gl.addColorStop(0, "rgba(255,252,240,0)"); gl.addColorStop(.25, "rgba(255,252,240,.95)"); gl.addColorStop(1, "rgba(255,252,240,0)");
+        c.fillStyle = gl; c.fillRect(0, 0, vw, innerHeight);
+        c.globalCompositeOperation = "lighter";                            // sparks shed along the edge
+        for(var i = 0; i < sparks.length; i++){
+          var q = sparks[i], life = (u - q.x) / (band * 1.6);
+          if(life < 0 || life > 1) continue;
+          var fade = (1 - life) * (.4 + .6 * q.r);
+          c.globalAlpha = fade * .9;
+          c.fillStyle = mixc("#ffd98f", "#eef3ff", q.k);
+          var rr = (.6 + 1.4 * q.r) * (1 - life * .6);
+          c.fillRect(q.x + life * 14 * (q.r - .3), q.y - life * 22 * q.r, rr, rr);
+        }
+        c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+        c.setTransform(1, 0, 0, 1, 0, 0);
       }
     }
 
-    // wait for the loader to mostly clear, so the giant first moments are actually seen
-    var start = performance.now() + 550, revealed = false, fadeAt = 0, gone = false;
     draw(0); mv.classList.add("on");
-    function skip(){ start = Math.min(start, performance.now() - FADE) }
+    function skip(){ start = Math.min(start, performance.now() - SWEEP_AT) }
     ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function(ev){ addEventListener(ev, skip, {passive:true, once:true}) });
     (function step(now){
       var t = Math.max(0, now - start);
-      draw(Math.min(t, ZOOM + 1200));
       if(!revealed && t >= REVEAL){ revealed = true; reveal() }
-      // hand over once the particle title underneath has formed (or stop waiting)
-      if(!fadeAt && t >= FADE && ((window.__heroIntro || 0) > .97 || t > LIMIT)){ fadeAt = t; mv.classList.add("out") }
-      if(fadeAt && t >= fadeAt + 900){
+      // the sweep waits until the particle title has fully formed underneath (or stops waiting)
+      if(!sweepAt && t >= SWEEP_AT && ((window.__heroIntro || 0) > .98 || t > LIMIT)) sweepAt = t;
+      draw(t);
+      if(sweepAt && t > sweepAt + SWEEP + 250){
         if(!gone){ gone = true; mv.parentNode.removeChild(mv); end() }
         return;
       }
       requestAnimationFrame(step);
-    })(start);
+    })(performance.now());
   }
   var _mc; function mctx(){ return _mc || (_mc = document.createElement("canvas").getContext("2d")) }
 })();
