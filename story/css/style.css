@@ -567,3 +567,8 @@ html.no-gl .hero__tone{display:none}
 html.intro .mv{display:block}
 html.intro .loader{display:none}
 .mv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* the vault rail can be swiped / dragged sideways; vertical swipes still scroll the page */
+.vault__pin{touch-action:pan-y}
+@media (hover:hover) and (pointer:fine){.vault__pin{cursor:grab}.vault__pin.dragging{cursor:grabbing}}
+.vault__pin.dragging .piece{transition:none}
+.vault__pin img{-webkit-user-drag:none;user-select:none}

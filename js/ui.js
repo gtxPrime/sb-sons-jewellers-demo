@@ -316,6 +316,85 @@
   addEventListener("resize", function(){ measure() });
   addEventListener("load", measure);
 
+  /* ---------- vault: swipe / drag / sideways trackpad, both ways ----------
+     The rail is driven by the page scroll, so a sideways gesture is turned into page scroll over the
+     vault's pinned range: everything stays in one place and in sync. Release glides on and settles on
+     the nearest piece. Vertical swipes keep scrolling the page as usual. */
+  (function(){
+    var pin = $(".vault__pin"); if(!pin) return;
+    function cur(){ return lenis ? lenis.scroll : scrollY }
+    function range(){ return [vaultTop, vaultTop + vaultH - vh] }
+    function perPx(){ return (vaultH - vh) / Math.max(1, trackW - vw) }   // page px per rail px
+    function go(y, opt){
+      var r = range(); y = clamp(y, r[0], r[1]);
+      if(lenis) lenis.scrollTo(y, opt || { immediate: true, force: true });
+      else scrollTo(0, y);
+    }
+    // the scroll position that puts piece p in the focus spot
+    function yFor(p){
+      var el = pieces[p], f = vw < 980 ? .5 : .62;
+      var x = vw * f - (el.offsetLeft + el.offsetWidth / 2), maxX = Math.max(1, trackW - vw);
+      return vaultTop + clamp(-x / maxX, 0, 1) * (vaultH - vh);
+    }
+    function nearest(y){
+      var best = 0, bd = 1e9;
+      for(var p = 0; p < pieces.length; p++){ var d = Math.abs(yFor(p) - y); if(d < bd){ bd = d; best = p } }
+      return best;
+    }
+    function settle(y, dir, from){
+      var best = nearest(y);
+      // a clear swipe always moves at least one piece in its direction
+      if(dir > 0 && best <= from) best = Math.min(pieces.length - 1, from + 1);
+      if(dir < 0 && best >= from) best = Math.max(0, from - 1);
+      go(yFor(best), lenis ? { duration: 1.1, easing: function(x){ return 1 - Math.pow(1 - x, 4) }, force: true } : null);
+    }
+
+    var down = false, dragging = false, moved = false, sx = 0, sy = 0, sY = 0, lastX = 0, lastT = 0, vel = 0, pid = null, from = 0;
+    pin.addEventListener("pointerdown", function(e){
+      if(e.pointerType === "mouse" && e.button !== 0) return;
+      down = true; dragging = false; moved = false; pid = e.pointerId;
+      sx = lastX = e.clientX; sy = e.clientY; sY = cur(); lastT = performance.now(); vel = 0; from = nearest(sY);
+    });
+    addEventListener("pointermove", function(e){
+      if(!down || e.pointerId !== pid) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if(!dragging){
+        if(Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.2){ if(Math.abs(dy) > 12) down = false; return }
+        dragging = moved = true; pin.classList.add("dragging");
+        try { pin.setPointerCapture(pid) } catch(err){}
+      }
+      var now = performance.now(), dt = Math.max(1, now - lastT);
+      vel = vel * .6 + ((e.clientX - lastX) / dt) * .4;                   // rail px per ms, smoothed
+      lastX = e.clientX; lastT = now;
+      go(sY - dx * perPx());
+    }, { passive: true });
+    function up(e){
+      if(!down || (e && e.pointerId !== pid)) return;
+      down = false;
+      if(!dragging) return;
+      dragging = false; pin.classList.remove("dragging");
+      if(performance.now() - lastT > 120) vel = 0;                        // finger rested before letting go
+      var dx = lastX - sx;
+      settle(cur() - vel * 260 * perPx(), Math.abs(dx) > 40 ? (dx < 0 ? 1 : -1) : 0, from);   // fling on, land on a piece
+    }
+    addEventListener("pointerup", up); addEventListener("pointercancel", up);
+    // a drag is not a click on the enquiry button underneath
+    pin.addEventListener("click", function(e){ if(moved){ e.preventDefault(); e.stopPropagation(); moved = false } }, true);
+    pin.addEventListener("dragstart", function(e){ e.preventDefault() });
+
+    // sideways trackpad / shift+wheel over the rail
+    var wheelEnd = 0;
+    pin.addEventListener("wheel", function(e){
+      var dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+      if(Math.abs(dx) <= Math.abs(e.shiftKey ? 0 : e.deltaY)) return;
+      e.preventDefault();
+      var base = lenis ? lenis.targetScroll : scrollY;
+      go(base + dx * perPx(), lenis ? { lerp: .12, force: true } : null);
+      clearTimeout(wheelEnd);
+      wheelEnd = setTimeout(function(){ var y = lenis ? lenis.targetScroll : scrollY; settle(y, 0, nearest(y)) }, 180);
+    }, { passive: false });
+  })();
+
   function storyT(y){
     if(y <= mids[0]) return 0;
     for(var i=0;i<mids.length-1;i++){
