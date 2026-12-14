@@ -15,10 +15,24 @@ let VH = Math.max(innerHeight, vhProbe.offsetHeight);
 const readVH = () => (VH = Math.max(innerHeight, vhProbe.offsetHeight));
 const isPhone = matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 820;
 const lowPower = isPhone || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || innerWidth < 700;
-// pixel budget: sharp on retina laptops, never more than ~3.7M shaded pixels (4K screens, big phones)
+/* quality tier, chosen once from the device: screen resolution, memory, cores, and the visitor's connection
+   (the 3D is computed on the device and downloads nothing, so a connection only matters when the visitor asked
+   to save data or is on 2G: then the light tier keeps the phone cool and the page quick).
+   2 = ultra (desktops / strong laptops), 1 = standard (phones, modest laptops), 0 = light */
+const NET = navigator.connection || {};
+const saveData = !!NET.saveData || /(^|-)2g$/.test(NET.effectiveType || "");
+const MEM = navigator.deviceMemory || 8, CORES = navigator.hardwareConcurrency || 8;
+const TIER = (MEM <= 2 || CORES <= 2 || saveData) ? 0 : lowPower ? 1 : 2;
+const Q = [
+  { prCap: 1.5, budget: 2.0e6, samples: 2, bounces: 4, cube: 256,  bloomScale: .6, envLod: 0 },
+  { prCap: 2,   budget: 3.6e6, samples: 4, bounces: 5, cube: 512,  bloomScale: .6, envLod: .3 },
+  { prCap: 2,   budget: 8.4e6, samples: 4, bounces: 7, cube: 1024, bloomScale: 1, minPR: 1.5, envLod: .7 }
+][TIER];
+// pixel budget: full sharpness on retina screens, capped so 4K / huge phones stay smooth
 function pickPR() {
-  let pr = Math.min(devicePixelRatio || 1, lowPower ? 1.5 : 2);
-  while (pr > 1 && innerWidth * innerHeight * pr * pr > (lowPower ? 2.4e6 : 5.6e6)) pr -= 0.25;
+  // ultra renders 1x screens at 1.5x and scales down (supersampling) so fine facet sparkle stays clean
+  let pr = Math.min(Math.max(devicePixelRatio || 1, Q.minPR || 1), Q.prCap);
+  while (pr > 1 && innerWidth * innerHeight * pr * pr > Q.budget) pr -= 0.25;
   return pr;
 }
 
@@ -94,7 +108,7 @@ function makeDiamondCube() {
     const hex = pick < 0.1 ? 0xffd7a0 : pick < 0.18 ? 0xc0d4ff : 0xffffff;
     add(0.25 + rnd() * 1.6, 0.08 + rnd() * 0.25, hex, 2 + rnd() * 6, [v.x, v.y, v.z], rnd() * Math.PI);
   }
-  const rt = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const rt = new THREE.WebGLCubeRenderTarget(Q.cube, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   new THREE.CubeCamera(0.1, 50, rt).update(renderer, env);
   return rt.texture;
 }
@@ -152,12 +166,12 @@ function brilliant() {
   return { geo: g, planes };
 }
 const { geo: diamondGeo, planes: diamondPlanes } = brilliant();
-const BOUNCES = lowPower ? 4 : 6;
+const BOUNCES = Q.bounces;
 
 // Ray-traced gem shader: light enters a facet, bounces off the real pavilion/crown planes
 // (total internal reflection), and leaves with per-channel dispersion = brilliance + fire.
 const diamondMat = new THREE.ShaderMaterial({
-  defines: { NP: diamondPlanes.length, BOUNCES },
+  defines: { NP: diamondPlanes.length, BOUNCES, ENV_LOD: Q.envLod.toFixed(2) },
   uniforms: {
     uEnv: { value: diamondCube }, uPlanes: { value: diamondPlanes },
     uCam: { value: new THREE.Vector3() }, uRot: { value: new THREE.Matrix3() },
@@ -170,7 +184,9 @@ const diamondMat = new THREE.ShaderMaterial({
     uniform samplerCube uEnv; uniform vec4 uPlanes[NP]; uniform vec3 uCam; uniform mat3 uRot;
     uniform float uExposure, uOpacity;
     varying vec3 vOP; varying vec3 vON;
-    vec3 env(vec3 d){ return textureCube(uEnv, normalize(uRot*d)).rgb; }
+    // explicit detail level: every pixel traces its own light path, so neighbours hit different facets and the
+    // GPU's automatic level choice dropped to tiny mips, painting the fire as blocky coloured squares
+    vec3 env(vec3 d){ return textureLod(uEnv, normalize(uRot*d), ENV_LOD).rgb; }
     float fres(float c, float n1, float n2){ float r=(n1-n2)/(n1+n2); r*=r; return r+(1.-r)*pow(1.-clamp(c,0.,1.),5.); }
     void main(){
       vec3 N = normalize(vON);
@@ -772,7 +788,7 @@ function updateFoot(time, dt) {
 }
 
 /* ---------- Post ---------- */
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, VH, { type: THREE.HalfFloatType, samples: lowPower ? 0 : 4 }));
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, VH, { type: THREE.HalfFloatType, samples: Q.samples }));
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, VH), 0.14, 0.3, 0.96);
@@ -858,20 +874,31 @@ const qRel0 = new THREE.Quaternion(), qRel = new THREE.Quaternion(), qId = new T
 const qFree = new THREE.Quaternion(), qSeat = new THREE.Quaternion(), eul = new THREE.Euler(), vSeat = new THREE.Vector3(), qSpin = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 
-// adaptive quality: if frames run slow, drop resolution, then gem bounces
-let perfAcc = 0, perfN = 0, qLevel = 0;
+// adaptive quality: only judged once the opening has finished and things have settled (loading and the
+// opening are always slow and used to drag quality down for good); steps down gently when frames are slow
+// and climbs back when there is headroom. Edge smoothing (MSAA) is never switched off.
+let perfAcc = 0, perfN = 0, qLevel = 0, fastRuns = 0, settledAt = 0;
 const basePR = renderer.getPixelRatio();
+function applyQ() {
+  const prs = [basePR, basePR * 0.85, Math.max(1, basePR * 0.7), 1, 0.85];
+  renderer.setPixelRatio(Math.min(basePR, prs[qLevel]));
+  const b = qLevel >= 3 ? Math.max(3, Q.bounces - 2) : Q.bounces;
+  if (diamondMat.defines.BOUNCES !== b) { diamondMat.defines.BOUNCES = b; diamondMat.needsUpdate = true; }
+  bloom.enabled = qLevel < 4;
+  resize(true);
+}
+window.__quality = () => ({ tier: TIER, level: qLevel, pr: renderer.getPixelRatio(), bounces: diamondMat.defines.BOUNCES });
 function adapt(rawDt) {
+  if (document.body.classList.contains("is-loading")) { settledAt = 0; return; }
+  const now = performance.now();
+  if (!settledAt) { settledAt = now; perfAcc = 0; perfN = 0; return; }
+  if (now - settledAt < 2000 || rawDt > 0.25) return;          // warm-up, and ignore one-off hitches
   perfAcc += rawDt; perfN++;
-  if (perfN < 40) return;
+  if (perfN < 60) return;
   const avg = perfAcc / perfN; perfAcc = 0; perfN = 0;
-  if (avg > 0.034 && qLevel < 3) {
-    qLevel++;
-    if (qLevel === 1) renderer.setPixelRatio(Math.max(1, basePR * 0.75));
-    if (qLevel === 2) { diamondMat.defines.BOUNCES = 3; diamondMat.needsUpdate = true; renderer.setPixelRatio(1); }
-    if (qLevel === 3) { renderer.setPixelRatio(0.75); bloom.enabled = false; }
-    resize(true);
-  }
+  if (avg > 0.034 && qLevel < 4) { qLevel++; fastRuns = 0; applyQ(); }
+  else if (avg < 0.019 && qLevel > 0) { if (++fastRuns >= 3) { qLevel--; fastRuns = 0; applyQ(); } }
+  else fastRuns = 0;
 }
 function frame() {
   const rawDt = clock.getDelta();
@@ -1037,7 +1064,7 @@ function resize(force) {
   renderer.setSize(innerWidth, VH);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(innerWidth, VH);
-  const bs = lowPower ? 0.6 : 1; // half-res glow looks identical, costs a third
+  const bs = Q.bloomScale; // reduced-res glow looks identical, costs a third
   bloom.setSize(Math.round(innerWidth * bs), Math.round(VH * bs));
 }
 addEventListener("resize", resize);
