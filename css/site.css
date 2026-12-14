@@ -174,7 +174,8 @@ main{position:relative;z-index:2}
 
 /* ---------- Vault ---------- */
 .vault{position:relative;background:var(--ink);height:520vh}
-.vault::before{content:"";position:absolute;inset:0;background:url(../img/tx-velvet.webp) center/600px repeat;opacity:.12;pointer-events:none}
+.vault::before{content:"";position:absolute;inset:0;background:center/600px repeat;opacity:.12;pointer-events:none}
+.vault.near::before{background-image:url(../img/tx-velvet.webp)} /* fetched only as the vault approaches */
 .vault__pin{position:sticky;top:0;height:100vh;overflow:hidden;perspective:1600px}
 .vault__head{position:absolute;left:var(--pad);right:var(--pad);top:12vh;z-index:3;pointer-events:none;display:flex;align-items:flex-end;justify-content:space-between;gap:30px}
 .vault__head .kicker{position:absolute;top:-36px;left:0;margin:0}

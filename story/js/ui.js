@@ -249,6 +249,9 @@
   if("IntersectionObserver" in window){
     var pio = new IntersectionObserver(function(es){ es.forEach(function(e){ e.target.classList.toggle("is-off", !e.isIntersecting) }) }, {rootMargin:"200px 0px"});
     $$(".wall, .marquee, .vault, .foot").forEach(function(el){ pio.observe(el) });
+    // the vault's velvet texture is fetched only when the section is a screen or two away
+    var nio = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("near"); nio.unobserve(e.target) } }) }, {rootMargin:"1500px 0px"});
+    $$(".vault").forEach(function(el){ nio.observe(el) });
   }
 
   /* ---------- footer wordmark: reveal on view, light + tilt follow the cursor ---------- */

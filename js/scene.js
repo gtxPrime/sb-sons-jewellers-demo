@@ -1122,7 +1122,8 @@ function frame() {
   // skip frames the user cannot see: the Instagram wall and footer cover the canvas completely
   if (coverEls.some((el) => { const r = el.getBoundingClientRect(); return r.top <= 0 && r.bottom >= innerHeight; })) { requestAnimationFrame(frame); return; }
   // the silk alone moves slowly: 30 fps is plenty and halves the GPU work behind the sections
-  if (bgOnly && lowPower && (frameN++ & 1)) { requestAnimationFrame(frame); return; }
+  // 30 fps where it cannot be seen to matter: the slow silk alone on weak devices, and anything drawn without a GPU
+  if (((bgOnly && lowPower) || SOFT) && (frameN++ & 1)) { requestAnimationFrame(frame); return; }
   if (bgOnly !== wasBgOnly) {
     wasBgOnly = bgOnly;
     (bgOnly ? bgScene : scene).add(bgQuad);

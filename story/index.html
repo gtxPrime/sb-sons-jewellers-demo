@@ -11,8 +11,10 @@
 <link rel="preload" as="font" type="font/woff2" href="fonts/manrope-latin.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="fonts/cormorant-latin.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="fonts/cormorant-italic-latin.woff2" crossorigin>
-<link rel="preload" as="image" href="img/crest.webp">
-<link rel="stylesheet" href="css/style.css?v=1797228862">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
+<link rel="preload" as="image" href="img/crest.webp" imagesrcset="img/crest-160.webp 160w, img/crest.webp 240w" imagesizes="78px">
+<link rel="stylesheet" href="css/style.css?v=1797229076">
 <script>/* opening mode: the title animation doubles as the loader (classic loader for reduced motion or deep links) */
 (function(){try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&!(location.hash&&location.hash.length>1)&&document.createElement("canvas").getContext("2d"))document.documentElement.classList.add("intro")}catch(e){}})();</script>
 <script type="importmap">
@@ -45,7 +47,7 @@
 
 <!-- Header -->
 <header class="nav" id="nav">
-  <a href="#top" class="nav__brand" aria-label="S B &amp; Sons Jewellers · Agra, home">
+  <a href="#top" class="nav__brand">
     <img src="img/crest-128.webp" alt="" width="34" height="32" decoding="async">
     <span>S B &amp; Sons<em>Jewellers · Agra</em></span>
   </a>
@@ -78,7 +80,7 @@
     <div class="hero__velvet" aria-hidden="true"></div>
     <div class="hero__eyebrow"><i></i><span>Sikandra · Agra</span><span class="dot"></span><span>Since 2004</span><i></i></div>
     <h1 class="hero__title">
-      <span class="hero__crest"><img src="img/crest.webp" alt="" width="76" height="72"></span>
+      <span class="hero__crest"><img src="img/crest.webp" srcset="img/crest-160.webp 160w, img/crest.webp 240w" sizes="78px" alt="" width="76" height="72"></span>
       <span class="hero__word" aria-label="S B and Sons"><span class="hero__line">S B &amp;</span><span class="hero__line">Sons</span></span>
       <span class="hero__sub"><i></i>Jewellers<i></i></span>
     </h1>
@@ -360,7 +362,7 @@
 </a>
 
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
-<script src="js/ui.js?v=1797228862"></script>
-<script type="module" src="js/scene.js?v=1797228862"></script>
+<script src="js/ui.js?v=1797229076"></script>
+<script type="module" src="js/scene.js?v=1797229076"></script>
 </body>
 </html>
