@@ -232,8 +232,10 @@
 
     addEventListener("pointermove", function(e){ tx = e.clientX / innerWidth; ty = e.clientY / innerHeight });
     (function loop(){
+      // only the no-WebGL fallback uses this; with 3D on, check back rarely instead of working every frame
+      if(!document.documentElement.classList.contains("no-gl")){ setTimeout(loop, 1500); return; }
       cx += (tx - cx) * .06; cy += (ty - cy) * .06;
-      if(scrollY < innerHeight * 1.5 && document.documentElement.classList.contains("no-gl")){
+      if(scrollY < innerHeight * 1.5){
         h.style.setProperty("--mx", (cx * 100).toFixed(2) + "%");
         h.style.setProperty("--my", (cy * 100).toFixed(2) + "%");
         var sh = (140 - cx * 180).toFixed(1) + "%";

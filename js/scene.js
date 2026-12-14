@@ -14,7 +14,13 @@ document.documentElement.appendChild(vhProbe);
 let VH = Math.max(innerHeight, vhProbe.offsetHeight);
 const readVH = () => (VH = Math.max(innerHeight, vhProbe.offsetHeight));
 const isPhone = matchMedia("(pointer: coarse)").matches && Math.min(innerWidth, innerHeight) < 820;
-const lowPower = isPhone || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || innerWidth < 700;
+// no graphics card (software rendering, e.g. hardware acceleration switched off): every pixel is drawn by the
+// CPU, so such devices get the light tier at 1x; devices with a GPU are unaffected
+const SOFT = (() => { try { const c = document.createElement("canvas"); const g = c.getContext("webgl2", { failIfMajorPerformanceCaveat: true }) || c.getContext("webgl", { failIfMajorPerformanceCaveat: true });
+  if (!g) return true; const x = g.getExtension("WEBGL_lose_context"); x && x.loseContext(); return false; } catch (e) { return false; } })();
+// let the browser breathe between heavy setup steps, so loading never freezes the page in one long block
+const yieldTask = () => (globalThis.scheduler && scheduler.yield) ? scheduler.yield() : new Promise((r) => setTimeout(r, 0));
+const lowPower = SOFT || isPhone || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || innerWidth < 700;
 /* quality tier, chosen once from the device: screen resolution, memory, cores, and the visitor's connection
    (the 3D is computed on the device and downloads nothing, so a connection only matters when the visitor asked
    to save data or is on 2G: then the light tier keeps the phone cool and the page quick).
@@ -22,12 +28,13 @@ const lowPower = isPhone || (navigator.hardwareConcurrency || 8) <= 4 || (naviga
 const NET = navigator.connection || {};
 const saveData = !!NET.saveData || /(^|-)2g$/.test(NET.effectiveType || "");
 const MEM = navigator.deviceMemory || 8, CORES = navigator.hardwareConcurrency || 8;
-const TIER = (MEM <= 2 || CORES <= 2 || saveData) ? 0 : lowPower ? 1 : 2;
+const TIER = (SOFT || MEM <= 2 || CORES <= 2 || saveData) ? 0 : lowPower ? 1 : 2;
 const Q = [
   { prCap: 1.5, budget: 2.0e6, samples: 2, bounces: 4, cube: 256,  bloomScale: .6, envLod: 0, seg: 1, goldEnv: 256 },
   { prCap: 2,   budget: 3.6e6, samples: 4, bounces: 5, cube: 512,  bloomScale: .6, envLod: .3, seg: 1.5, goldEnv: 512 },
   { prCap: 2,   budget: 8.4e6, samples: 4, bounces: 7, cube: 1024, bloomScale: 1, minPR: 1.5, envLod: .7, seg: 2, goldEnv: 512 }
 ][TIER];
+if (SOFT) { Q.prCap = 1; Q.bloomScale = .5; }
 // pixel budget: full sharpness on retina screens, capped so 4K / huge phones stay smooth
 function pickPR() {
   // ultra renders 1x screens at 1.5x and scales down (supersampling) so fine facet sparkle stays clean
@@ -83,7 +90,9 @@ function makeEnv() {
   pm.dispose();
   return rt.texture;
 }
+await yieldTask();
 const envMap = makeEnv();
+await yieldTask();
 scene.environment = envMap;
 
 // diamond studio cube: a jeweller's light box — dark surround, big soft panels, hard strip lights
@@ -113,6 +122,7 @@ function makeDiamondCube() {
   return rt.texture;
 }
 const diamondCube = makeDiamondCube();
+await yieldTask();
 
 /* ---------- Round brilliant: 57 facets, ideal-cut proportions ---------- */
 // table 57%, crown 34.5°, pavilion 40.75°, star 50%, lower-girdle 80%; kites built exactly planar
@@ -165,6 +175,7 @@ function brilliant() {
   g.computeBoundingSphere();
   return { geo: g, planes };
 }
+await yieldTask();
 const { geo: diamondGeo, planes: diamondPlanes } = brilliant();
 const BOUNCES = Q.bounces;
 
@@ -312,6 +323,7 @@ function makeGoldEnv() {
   pm.dispose();
   return rt.texture;
 }
+await yieldTask();
 const gold = new THREE.MeshPhysicalMaterial({
   color: new THREE.Color(1.0, 0.74, 0.36), metalness: 1, roughness: 0.09, envMapIntensity: 1.6,
   clearcoat: 0.6, clearcoatRoughness: 0.04, transparent: true, opacity: 0,
@@ -353,6 +365,7 @@ const headParts = ring.children.filter((c) => c !== band && c !== seat).map((c) 
 scene.add(ring);
 
 /* ---------- Gold dust that becomes the ring ---------- */
+await yieldTask();
 const N = lowPower ? 1600 : 3200;
 const pGeo = new THREE.BufferGeometry();
 const scatter = new Float32Array(N * 3), target = new Float32Array(N * 3), seed = new Float32Array(N);
@@ -485,6 +498,7 @@ bgQuad.frustumCulled = false; bgQuad.renderOrder = -100;
 scene.add(bgQuad);
 
 /* ---------- Carbon dust that crystallises into the diamond ---------- */
+await yieldTask();
 const CN = isPhone ? 13000 : lowPower ? 18000 : 34000;
 const cGeo = new THREE.BufferGeometry();
 const cWord = new Float32Array(CN * 3), cScatter = new Float32Array(CN * 3), cTarget = new Float32Array(CN * 3), cSeed = new Float32Array(CN);
@@ -704,6 +718,7 @@ addEventListener("resize", measureO);
 
 /* ---------- Footer: the name again, in the same gold-silver grains, with a faint reflection ---------- */
 const footEl = document.querySelector(".foot__giant");
+await yieldTask();
 const FN = isPhone ? 10000 : lowPower ? 16000 : 32000;
 const fGeo = new THREE.BufferGeometry();
 const fPos = new Float32Array(FN * 3), fSeed = new Float32Array(FN), fScat = new Float32Array(FN * 3);
@@ -1139,9 +1154,13 @@ function resize(force) {
 addEventListener("resize", resize);
 resize();
 
-// warm up shaders then announce
-renderer.compile(scene, camera);
+// warm up shaders then announce: compiled in parallel where the browser supports it, so the page keeps responding
+await yieldTask();
+try { await renderer.compileAsync(scene, camera); await renderer.compileAsync(silkScene, camera); await renderer.compileAsync(bgScene, camera); }
+catch (e) { renderer.compile(scene, camera); }
+await yieldTask();
 drawSilk();
+await yieldTask();
 composer.render();
 window.__three = { scene, pMat, cMat, bloom, diamondMat, gold, renderer, diamond };
 window.__sceneReady = true;
