@@ -476,10 +476,10 @@ const cMat = new THREE.ShaderMaterial({
       float gw = uWord * (1. - smoothstep(.05, .4, d));
       float rate = .6 + fract(aSeed * 91.7) * 1.4;
       float pulse = pow(max(0., sin(uTime * rate + aSeed * 311.)), 16.);
-      float gl = step(.972, fract(aSeed * 57.3)) * pulse + hov * step(.88, fract(aSeed * 37.1)) * pow(max(0., sin(uTime * 4. + aSeed * 97.)), 6.);
+      float gl = step(mix(.972, .99, uWord), fract(aSeed * 57.3)) * pulse + hov * step(.88, fract(aSeed * 37.1)) * pow(max(0., sin(uTime * 4. + aSeed * 97.)), 6.);
       vGl = gl * gw;
       float sz = (20. + aSeed*20.) * uPR / -mv.z * mix(1., .7, d) * mix(1., mix(.5, 1., d), uWord);
-      gl_PointSize = min(sz * (1. + vGl * 7. + hov * .5), (8. + vGl * 40.) * uPR);
+      gl_PointSize = min(sz * (1. + vGl * mix(7., 2.6, uWord) + hov * .5), (8. + vGl * mix(40., 13., uWord)) * uPR);
     }`,
   fragmentShader: /* glsl */`
     uniform float uAlpha, uWord, uTime, uWG, uQS; uniform vec3 uTone; // title finish weights: mix, gold, silver
@@ -488,11 +488,13 @@ const cMat = new THREE.ShaderMaterial({
       vec2 pc = gl_PointCoord - .5;
       float r = length(pc);
       float a = smoothstep(.5, 0., r); a *= a;
+      float gw0 = uWord * (1. - smoothstep(.15, .75, vD));
+      a = pow(a, 1. + .45 * gw0);                                     // crisper, more defined grains in the title
       // star glint shape: thin cross + hot core
       float star = exp(-abs(pc.x) * 60.) * exp(-abs(pc.y) * 7.) + exp(-abs(pc.y) * 60.) * exp(-abs(pc.x) * 7.);
       float core = exp(-dot(pc, pc) * 90.);
       float gk = smoothstep(.0, .25, vGl);
-      a = mix(a, star * .85 + core, gk);
+      a = mix(a, mix(star * .85 + core, star * .4 + core * .55, gw0), gk);
       vec3 ice = mix(vec3(.72,.84,1.), vec3(1.), vTw);
       vec3 fire = vSeed > .93 ? vec3(1.,.55,.7) : (vSeed > .86 ? vec3(.55,.9,1.) : ice); // occasional spectral sparks
       // flowing gold <-> silver metal with a moving brushed texture and a light sweep
@@ -507,12 +509,12 @@ const cMat = new THREE.ShaderMaterial({
       metal *= 1. - .1 * uTone.y;                                    // a touch less exposure so it never washes to white
       float sweep = exp(-pow((q.x - q.y*.35 - (mod(uTime*.9, 16.) - 8.)) / .55, 2.));
       metal *= .75 + .35*(.5 + .5*n);
-      metal += sweep * .9 * vec3(1., .97, .9);
+      metal += sweep * .45 * vec3(1., .97, .9);
       float g = uWord * (1. - smoothstep(.15, .75, vD));
       vec3 col = mix(fire*(1.1+vTw*.9), metal*(1.05 + vTw*.4) * (1. + vHov * .7), g);
-      col = mix(col, vec3(1.25, 1.18, 1.05) * 2.4, gk * g);
+      col = mix(col, vec3(1.25, 1.18, 1.05) * 1.35, gk * g);
       // uWG: small letters on phones pack grains densely; weaker grains keep the gold/silver from summing to white
-      gl_FragColor = vec4(col, a*uAlpha*mix(.5+.5*vTw, (.66 + .25*vTw + sweep*.2 + vHov*.25 + gk) * mix(1., uWG, 1. - gk), g));
+      gl_FragColor = vec4(col, a*uAlpha*mix(.5+.5*vTw, (.6 + .22*vTw + sweep*.12 + vHov*.25 + gk*.7) * mix(1., uWG, 1. - gk), g));
     }`,
 });
 function buildWord() {
