@@ -410,7 +410,10 @@
     var y = lenis ? lenis.scroll : scrollY;
 
     // cursor
-    rx += (mx-rx)*.38; ry += (my-ry)*.38;
+    // ring: time-based, so it stays snappy even when frames are slow (was a fixed 38% per frame)
+    var cdt = Math.min(.1, (time - (frame._t || time)) / 1000); frame._t = time;
+    var ck = 1 - Math.exp(-cdt * 34);
+    rx += (mx-rx)*ck; ry += (my-ry)*ck;
     dot.style.transform = "translate3d("+mx+"px,"+my+"px,0)";
     ring.style.transform = "translate3d("+rx+"px,"+ry+"px,0)";
     if(sparks.length) drawSparks(); else if(sc._dirty !== false){ sx.clearRect(0,0,innerWidth,innerHeight); sc._dirty = false }
