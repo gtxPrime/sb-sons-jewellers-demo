@@ -24,9 +24,9 @@ const saveData = !!NET.saveData || /(^|-)2g$/.test(NET.effectiveType || "");
 const MEM = navigator.deviceMemory || 8, CORES = navigator.hardwareConcurrency || 8;
 const TIER = (MEM <= 2 || CORES <= 2 || saveData) ? 0 : lowPower ? 1 : 2;
 const Q = [
-  { prCap: 1.5, budget: 2.0e6, samples: 2, bounces: 4, cube: 256,  bloomScale: .6, envLod: 0 },
-  { prCap: 2,   budget: 3.6e6, samples: 4, bounces: 5, cube: 512,  bloomScale: .6, envLod: .3 },
-  { prCap: 2,   budget: 8.4e6, samples: 4, bounces: 7, cube: 1024, bloomScale: 1, minPR: 1.5, envLod: .7 }
+  { prCap: 1.5, budget: 2.0e6, samples: 2, bounces: 4, cube: 256,  bloomScale: .6, envLod: 0, seg: 1, goldEnv: 256 },
+  { prCap: 2,   budget: 3.6e6, samples: 4, bounces: 5, cube: 512,  bloomScale: .6, envLod: .3, seg: 1.5, goldEnv: 512 },
+  { prCap: 2,   budget: 8.4e6, samples: 4, bounces: 7, cube: 1024, bloomScale: 1, minPR: 1.5, envLod: .7, seg: 2, goldEnv: 512 }
 ][TIER];
 // pixel budget: full sharpness on retina screens, capped so 4K / huge phones stay smooth
 function pickPR() {
@@ -283,17 +283,48 @@ const beadMat = new THREE.SpriteMaterial({ map: starTex, color: 0xf4dca0, blendi
 scene.add(orbits);
 
 /* ---------- Gold ring (solitaire) ---------- */
+// its own jeweller's studio: a dark room with long hard strip lights and big soft boxes, so polished gold shows
+// crisp highlight lines and deep contrast instead of soft blobs (like product photography of rings)
+function makeGoldEnv() {
+  const env = new THREE.Scene();
+  env.background = new THREE.Color(0x1a171c);
+  let sv = 7; const rnd = () => ((sv = (sv * 16807) % 2147483647) / 2147483647);
+  const add = (w, h, hex, k, pos, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(0, 0, 0); m.rotateZ(rz); env.add(m);
+  };
+  add(10, 2.2, 0xffffff, 4.5, [0, 8, 2]);            // top softbox
+  add(5, 9, 0xfff0dc, 1.5, [-6, 1, -4]);             // big soft fills behind the sides keep the gold rich, not brown
+  add(5, 9, 0xf4f1ff, 1.3, [6, -1, -4]);
+  add(8, 5, 0xffe9cc, 1.1, [0, 1, 9]);
+  add(1.1, 12, 0xfff3e0, 4.5, [-7, 0, 3]);           // tall strips, left / right: long lines down the band
+  add(1.1, 12, 0xf2f5ff, 3.6, [7, 0.5, 2]);
+  add(0.5, 10, 0xffffff, 7, [-3, 0, 8]);             // thin front strips: the bright pinstripe highlights
+  add(0.5, 10, 0xffffff, 6, [3.5, 0, 7.5]);
+  add(9, 1.4, 0xffe2b8, 1.6, [0, -7, 3]);            // warm floor bounce
+  add(6, 8, 0x1a1720, 1, [0, 0, -9]);                // dark back wall keeps contrast
+  for (let i = 0; i < 26; i++) {                     // small kickers for sparkle along the edges
+    const v = new THREE.Vector3().setFromSphericalCoords(9, Math.acos(2 * rnd() - 1), rnd() * Math.PI * 2);
+    add(0.2 + rnd() * 1.2, 0.06 + rnd() * 0.16, rnd() < .2 ? 0xffd9a8 : 0xffffff, 3 + rnd() * 7, [v.x, v.y, v.z], rnd() * Math.PI);
+  }
+  const pm = new THREE.PMREMGenerator(renderer);
+  const rt = pm.fromScene(env, 0.004, 0.1, 100, { size: Q.goldEnv });
+  pm.dispose();
+  return rt.texture;
+}
 const gold = new THREE.MeshPhysicalMaterial({
-  color: new THREE.Color(1.0, 0.74, 0.36), metalness: 1, roughness: 0.16, envMapIntensity: 1.6,
-  clearcoat: 0.6, clearcoatRoughness: 0.08, transparent: true, opacity: 0,
+  color: new THREE.Color(1.0, 0.74, 0.36), metalness: 1, roughness: 0.09, envMapIntensity: 1.6,
+  clearcoat: 0.6, clearcoatRoughness: 0.04, transparent: true, opacity: 0,
+  envMap: makeGoldEnv(),
 });
+const SG = (n) => Math.round(n * Q.seg); // geometry detail per quality tier
 const ring = new THREE.Group();
 const R = 1, TUBE = 0.085;
-const band = new THREE.Mesh(new THREE.TorusGeometry(R, TUBE, 64, 240), gold);
+const band = new THREE.Mesh(new THREE.TorusGeometry(R, TUBE, SG(48), SG(160)), gold);
 band.scale.z = 1.7;
 ring.add(band);
 // cathedral shoulders
-const shoulderGeo = new THREE.TorusGeometry(0.2, 0.04, 24, 60, Math.PI);
+const shoulderGeo = new THREE.TorusGeometry(0.2, 0.04, SG(20), SG(48), Math.PI);
 for (const sx of [-1, 1]) {
   const sh = new THREE.Mesh(shoulderGeo, gold);
   sh.position.set(sx * 0.0, R + 0.02, 0);
@@ -303,17 +334,17 @@ for (const sx of [-1, 1]) {
 }
 // head: collar + 4 prongs
 const SEAT_Y = R + TUBE + 0.25, D_SCALE = 0.28;
-const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 16, 64), gold);
+const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, SG(16), SG(64)), gold);
 collar.rotation.x = Math.PI / 2; collar.position.y = R + TUBE + 0.06; ring.add(collar);
 const collar2 = collar.clone(); collar2.scale.setScalar(1.45); collar2.position.y = SEAT_Y - 0.06; ring.add(collar2);
 function prong(a) {
   const b = new THREE.Vector3(Math.cos(a) * 0.1, R + TUBE - 0.02, Math.sin(a) * 0.1);
   const t = new THREE.Vector3(Math.cos(a) * D_SCALE * 0.98, SEAT_Y + 0.07, Math.sin(a) * D_SCALE * 0.98);
   const len = b.distanceTo(t);
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, len, 12), gold);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, len, SG(16)), gold);
   m.position.copy(b).lerp(t, 0.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), t.clone().sub(b).normalize());
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 12), gold); tip.position.copy(t);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.03, SG(16), SG(12)), gold); tip.position.copy(t);
   ring.add(m, tip);
 }
 for (let k = 0; k < 4; k++) prong(Math.PI / 4 + (k * Math.PI) / 2);
