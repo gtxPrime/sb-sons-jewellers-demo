@@ -377,10 +377,10 @@ scene.add(dust);
 /* ---------- Backdrop: slow, warm gradient light instead of flat black ---------- */
 const bgMat = new THREE.ShaderMaterial({
   depthTest: false, depthWrite: false,
-  uniforms: { uTime: { value: 0 }, uAspect: { value: innerWidth / VH }, uHero: { value: 1 }, uTitle: { value: 1 }, uMouse: { value: new THREE.Vector2() } },
+  uniforms: { uTime: { value: 0 }, uAspect: { value: innerWidth / VH }, uHero: { value: 1 }, uTitle: { value: 1 }, uMouse: { value: new THREE.Vector2() }, uDer: { value: 260 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.); }`,
   fragmentShader: /* glsl */`
-    uniform float uTime, uAspect, uHero, uTitle; uniform vec2 uMouse; varying vec2 vUv;
+    uniform float uTime, uAspect; varying vec2 vUv;
     float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
     float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
       return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
@@ -393,15 +393,40 @@ const bgMat = new THREE.ShaderMaterial({
       vec2 q = vec2(fbm(p + vec2(0., t)), fbm(p + vec2(5.2, 1.3) - t));
       vec2 r = vec2(fbm(p + 2.6*q + vec2(1.7, 9.2) + t*.8), fbm(p + 2.6*q + vec2(8.3, 2.8) - t*.6));
       float h = fbm(p + 2.2*r);
-      // surface normal from the height field, lit by a light that follows the cursor
-      vec3 nrm = normalize(vec3(-dFdx(h) * 260., -dFdy(h) * 260., 1.));
+      // the expensive part ends here: store the fold height and the flow; lighting happens at full resolution
+      gl_FragColor = vec4(h, r.x, 0., 1.);
+    }`,
+});
+const bgScene = new THREE.Scene();
+/* The silk is soft by nature, so it is drawn into a half-resolution buffer (a quarter of the pixels to shade)
+   and stretched onto the screen; on screen it looks the same. ?bg=full draws it at full resolution, to compare. */
+const SILK_SCALE = /[?&]bg=full/.test(location.search) ? 1 : 0.5;
+const silkRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+const silkScene = new THREE.Scene();
+const silkQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat);
+silkQuad.frustumCulled = false; silkScene.add(silkQuad);
+const silkBlit = new THREE.ShaderMaterial({
+  depthTest: false, depthWrite: false,
+  uniforms: { uTex: { value: silkRT.texture }, uTexel: { value: new THREE.Vector2() },
+    uTime: bgMat.uniforms.uTime, uAspect: bgMat.uniforms.uAspect, uHero: bgMat.uniforms.uHero, uTitle: bgMat.uniforms.uTitle,
+    uMouse: bgMat.uniforms.uMouse, uDer: bgMat.uniforms.uDer },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.); }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D uTex; uniform vec2 uTexel, uMouse; uniform float uTime, uAspect, uHero, uTitle, uDer; varying vec2 vUv;
+    void main(){
+      vec2 hr = texture2D(uTex, vUv).xy; float h = hr.x;
+      vec2 p = (vUv - .5) * vec2(uAspect, 1.) * 1.5;
+      // slope from neighbouring stored heights (smooth, unlike per-pixel derivatives of a low-res image)
+      float hx = texture2D(uTex, vUv + vec2(uTexel.x, 0.)).x - texture2D(uTex, vUv - vec2(uTexel.x, 0.)).x;
+      float hy = texture2D(uTex, vUv + vec2(0., uTexel.y)).x - texture2D(uTex, vUv - vec2(0., uTexel.y)).x;
+      vec3 nrm = normalize(vec3(-hx * uDer, -hy * uDer, 1.));
       vec3 L = normalize(vec3(uMouse * vec2(.9, .7) + vec2(.25, .45), .85));
       float diff = max(dot(nrm, L), 0.);
       float spec = pow(max(dot(reflect(-L, nrm), vec3(0., 0., 1.)), 0.), 22.);
       float sheen = pow(diff, 6.);
       // gold in the warm folds, silver on the cool ridges
       vec3 gold = vec3(.95, .64, .28), silver = vec3(.78, .84, .95);
-      float flowMix = smoothstep(.38, .72, r.x + .25*sin(uTime*.08 + p.x));
+      float flowMix = smoothstep(.38, .72, hr.y + .25*sin(uTime*.08 + p.x));
       float side = smoothstep(.32, .78, vUv.x);                 // silver takes over toward the right
       vec3 tint = mix(gold, silver, clamp(flowMix * .45 + side * .85, 0., 1.));
       vec3 col = vec3(.008, .0068, .0085) + tint * (sheen * .18 + spec * .64) * smoothstep(.15, .72, h);
@@ -412,8 +437,19 @@ const bgMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(col * uHero, 1.);
     }`,
 });
-const bgScene = new THREE.Scene();
-const bgQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat);
+function sizeSilk() {
+  const pr = renderer.getPixelRatio();
+  silkRT.setSize(Math.max(4, Math.round(innerWidth * pr * SILK_SCALE)), Math.max(4, Math.round(VH * pr * SILK_SCALE)));
+  silkBlit.uniforms.uTexel.value.set(1 / silkRT.width, 1 / silkRT.height);
+  // the stored-height difference spans two stored pixels = 2/SILK_SCALE screen pixels; match the original per-pixel slope gain
+  bgMat.uniforms.uDer.value = 260 * SILK_SCALE / 2;
+}
+function drawSilk() {
+  renderer.setRenderTarget(silkRT);
+  renderer.render(silkScene, camera);
+  renderer.setRenderTarget(null);
+}
+const bgQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), silkBlit);
 bgQuad.frustumCulled = false; bgQuad.renderOrder = -100;
 scene.add(bgQuad);
 
@@ -1048,6 +1084,7 @@ function frame() {
   }
   bloom.enabled = qLevel < 3 && (!bgOnly || footOn);
   canvas.style.opacity = 1;
+  drawSilk();
   composer.render();
   requestAnimationFrame(frame);
 }
@@ -1066,12 +1103,14 @@ function resize(force) {
   composer.setSize(innerWidth, VH);
   const bs = Q.bloomScale; // reduced-res glow looks identical, costs a third
   bloom.setSize(Math.round(innerWidth * bs), Math.round(VH * bs));
+  sizeSilk();
 }
 addEventListener("resize", resize);
 resize();
 
 // warm up shaders then announce
 renderer.compile(scene, camera);
+drawSilk();
 composer.render();
 window.__three = { scene, pMat, cMat, bloom, diamondMat, gold, renderer, diamond };
 window.__sceneReady = true;
